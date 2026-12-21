@@ -1,0 +1,334 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  autounattend.xml - Windows 11 (Home/Pro) x64 - instalacao limpa em pt-BR
+  Parte do projeto SXTh3us Tweaks - https://github.com/SXTheus/SXTh3us-Tweaks
+
+  - Chave do Pro: e a chave GENERICA publica da Microsoft. So escolhe a edicao na
+    instalacao; NAO ativa o Windows. A ativacao vem da licenca digital do seu PC ou da sua chave.
+  - Conta local "SXTh3us" (Administrador) SEM senha e com logon automatico. Nome de exibicao:
+    "SXTh3us - Tweaks". O nome da conta fica sem espacos porque ele vira a pasta C:\Users\SXTh3us
+    (espaco no caminho quebra alguns programas e jogos).
+    No primeiro uso o painel pergunta se voce quer trocar o nome e colocar senha (da para pular).
+    Para trocar aqui: edite <Username>, <Name> e <DisplayName> no fim do arquivo.
+  - Na primeira entrada, o painel SXTh3us Tweaks abre sozinho (baixado do repositorio oficial
+    no GitHub). Sem internet ou se o repositorio nao existir, nada acontece.
+  - Windows Update NAO instala drivers (para nao trocar o driver de video por um antigo).
+    Tenha o driver de rede (e Wi-Fi) do seu PC num pendrive caso o Windows nao reconheca a placa.
+  - Particionamento manual: nenhum disco e apagado ou formatado automaticamente.
+  - TPM 2.0, Secure Boot e requisitos de hardware: verificacao nativa mantida (nenhum bypass).
+  - Energia: Alto desempenho. Em Ryzen X3D de 2 CCDs (7900X3D/7950X3D/9900X3D/9950X3D),
+    a aba Saude do painel avisa para voltar ao Equilibrado.
+  - Teclado: Portugues (Brasil) com layout Estados Unidos-Internacional (sem ABNT/ABNT2).
+    Para ABNT2, troque 0416:00020409 por 0416:00010416 nos dois <InputLocale> e no comando de teclado.
+-->
+<unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+  <!-- ============================ windowsPE ============================ -->
+  <settings pass="windowsPE">
+    <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <InputLocale>0416:00020409</InputLocale>
+      <SetupUILanguage>
+        <UILanguage>pt-BR</UILanguage>
+      </SetupUILanguage>
+      <SystemLocale>pt-BR</SystemLocale>
+      <UILanguage>pt-BR</UILanguage>
+      <UserLocale>pt-BR</UserLocale>
+    </component>
+    <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <!-- Sem DiskConfiguration/ImageInstall: a escolha do SSD e das particoes fica manual -->
+      <UserData>
+        <AcceptEula>true</AcceptEula>
+        <ProductKey>
+          <!-- Chave generica do Windows 11 Pro (publica, so instala, nao ativa) -->
+          <Key>VK7JG-NPHTM-C97JM-9MPGT-3V66T</Key>
+          <WillShowUI>OnError</WillShowUI>
+        </ProductKey>
+      </UserData>
+    </component>
+  </settings>
+
+  <!-- ============================ specialize =========================== -->
+  <settings pass="specialize">
+    <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <RunSynchronous>
+
+        <!-- Builds antigas: OOBE sem exigir internet. Nas novas o BypassNRO nao existe mais
+             e quem garante a conta local sem conta Microsoft e o bloco LocalAccounts no fim. -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>OOBE: BypassNRO (builds antigas)</Description>
+          <Order>1</Order>
+          <Path>reg.exe add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE /v BypassNRO /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- Debloat: apps provisionados (nunca chegam a ser instalados no usuario).
+             Store, Xbox, Edge, Fotos, Calculadora, Bloco de Notas e Media Player ficam. -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Debloat 1/3: Bing News/Weather, Clipchamp, Cortana, Solitaire, Feedback Hub, Get Help</Description>
+          <Order>2</Order>
+          <Path>powershell.exe -NoProfile -Command "Get-AppxProvisionedPackage -Online | Where-Object DisplayName -Match 'BingNews|BingWeather|Clipchamp|549981C3F5F10|Solitaire|FeedbackHub|GetHelp' | Remove-AppxProvisionedPackage -Online"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Debloat 2/3: To Do, Sticky Notes, Dev Home, Teams, Copilot, Microsoft 365, Widgets</Description>
+          <Order>3</Order>
+          <Path>powershell.exe -NoProfile -Command "Get-AppxProvisionedPackage -Online | Where-Object DisplayName -Match 'Todos|StickyNotes|DevHome|Teams|Copilot|OfficeHub|WebExperience' | Remove-AppxProvisionedPackage -Online"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Debloat 3/3: Outlook novo, Power Automate, Bing Search, Family, Dicas, Mapas, Pessoas, Vincular ao Celular</Description>
+          <Order>4</Order>
+          <Path>powershell.exe -NoProfile -Command "Get-AppxProvisionedPackage -Online | Where-Object DisplayName -Match 'OutlookForWindows|PowerAutomate|BingSearch|MicrosoftFamily|Getstarted|WindowsMaps|\.People|YourPhone' | Remove-AppxProvisionedPackage -Online"</Path>
+        </RunSynchronousCommand>
+
+        <!-- OneDrive -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>OneDrive: politica que bloqueia o uso/sincronizacao</Description>
+          <Order>5</Order>
+          <Path>reg.exe add HKLM\SOFTWARE\Policies\Microsoft\Windows\OneDrive /v DisableFileSyncNGSC /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>OneDrive: apaga o instalador OneDriveSetup.exe</Description>
+          <Order>6</Order>
+          <Path>cmd.exe /c takeown /f %SystemRoot%\System32\OneDriveSetup.exe &amp; icacls %SystemRoot%\System32\OneDriveSetup.exe /grant *S-1-5-32-544:F &amp; del /f /q %SystemRoot%\System32\OneDriveSetup.exe %SystemRoot%\SysWOW64\OneDriveSetup.exe</Path>
+        </RunSynchronousCommand>
+
+        <!-- Telemetria, anuncios e IA (HKLM) -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Telemetria no minimo (no Home/Pro vale como nivel Obrigatorio) + servico DiagTrack desativado</Description>
+          <Order>7</Order>
+          <Path>cmd.exe /c reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection /v AllowTelemetry /t REG_DWORD /d 0 /f &amp; sc config DiagTrack start= disabled</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>ID de anuncios e recursos de consumidor desativados</Description>
+          <Order>8</Order>
+          <Path>cmd.exe /c reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo /v DisabledByGroupPolicy /t REG_DWORD /d 1 /f &amp; reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent /v DisableWindowsConsumerFeatures /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Politicas: Copilot e Widgets desligados</Description>
+          <Order>9</Order>
+          <Path>cmd.exe /c reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot /v TurnOffWindowsCopilot /t REG_DWORD /d 1 /f &amp; reg add HKLM\SOFTWARE\Policies\Microsoft\Dsh /v AllowNewsAndInterests /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>IA: Recall, Click to Do e analise da tela desligados</Description>
+          <Order>10</Order>
+          <Path>cmd.exe /c reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI /v AllowRecallEnablement /t REG_DWORD /d 0 /f &amp; for %v in (DisableAIDataAnalysis DisableClickToDo) do reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI /v %v /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Game DVR desativado (politica)</Description>
+          <Order>11</Order>
+          <Path>reg.exe add HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR /v AllowGameDVR /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- Windows Update sem drivers: atualizacoes do sistema continuam; drivers voce instala (NVIDIA App, NVCleanstall, site do fabricante) -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Windows Update: nao instala drivers junto com as atualizacoes</Description>
+          <Order>12</Order>
+          <Path>cmd.exe /c reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate /v ExcludeWUDriversInQualityUpdate /t REG_DWORD /d 1 /f &amp; reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\DriverSearching /v DontSearchWindowsUpdate /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Windows Update: nao busca drivers nem icones de fabricante ao conectar dispositivos</Description>
+          <Order>13</Order>
+          <Path>cmd.exe /c reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching /v SearchOrderConfig /t REG_DWORD /d 0 /f &amp; reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Device Metadata" /v PreventDeviceMetadataFromNetwork /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- Pesquisa do Windows so no PC (sem Bing) -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Pesquisa: sem resultados da web, sem Cortana e sem destaques</Description>
+          <Order>14</Order>
+          <Path>cmd.exe /c for %v in (AllowCortana ConnectedSearchUseWeb EnableDynamicContentInWSB) do reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v %v /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Pesquisa: web desligada (politica)</Description>
+          <Order>15</Order>
+          <Path>reg.exe add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v DisableWebSearch /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- Isolamento de Nucleo / VBS: menos sobrecarga na CPU em jogos.
+             Se um anti-cheat pedir, religue em Seguranca do Windows > Seguranca do dispositivo. -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>VBS desativado</Description>
+          <Order>16</Order>
+          <Path>reg.exe add HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard /v EnableVirtualizationBasedSecurity /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Integridade de Memoria (HVCI) desativada</Description>
+          <Order>17</Order>
+          <Path>reg.exe add HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity /v Enabled /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Pilha protegida pelo hardware no modo kernel desativada</Description>
+          <Order>18</Order>
+          <Path>reg.exe add HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\KernelShadowStacks /v Enabled /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- GPU -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>HAGS ativado</Description>
+          <Order>19</Order>
+          <Path>reg.exe add HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers /v HwSchMode /t REG_DWORD /d 2 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- Marca o primeiro uso: o painel oferece trocar nome e senha (com botao Pular) -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>SXTh3us Tweaks: primeiro uso</Description>
+          <Order>20</Order>
+          <Path>reg.exe add HKLM\SOFTWARE\SXTh3us /v FirstRun /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+
+        <!-- Perfil padrao (HKCU de todo usuario novo, inclusive o da instalacao) -->
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Carrega o registro do perfil padrao</Description>
+          <Order>21</Order>
+          <Path>reg.exe load HKU\DefUser C:\Users\Default\NTUSER.DAT</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>OneDrive: impede a instalacao no primeiro logon e remove o atalho</Description>
+          <Order>22</Order>
+          <Path>cmd.exe /c reg delete HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\Run /v OneDriveSetup /f &amp; del /f /q "C:\Users\Default\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\OneDrive.lnk"</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Explorador abre em Este Computador</Description>
+          <Order>23</Order>
+          <Path>reg.exe add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced /v LaunchTo /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Mostra extensoes + sem recomendacoes/anuncios no Iniciar e no Explorador</Description>
+          <Order>24</Order>
+          <Path>cmd.exe /c for %v in (HideFileExt Start_IrisRecommendations Start_AccountNotifications ShowSyncProviderNotifications) do reg add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced /v %v /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Mouse sem aceleracao (Aprimorar precisao do ponteiro desligado)</Description>
+          <Order>25</Order>
+          <Path>cmd.exe /c for %v in (MouseSpeed MouseThreshold1 MouseThreshold2) do reg add "HKU\DefUser\Control Panel\Mouse" /v %v /t REG_SZ /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Game DVR e captura em segundo plano desativados</Description>
+          <Order>26</Order>
+          <Path>cmd.exe /c reg add HKU\DefUser\System\GameConfigStore /v GameDVR_Enabled /t REG_DWORD /d 0 /f &amp; reg add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\GameDVR /v AppCaptureEnabled /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Game Bar pelo controle desligada + Modo de Jogo ligado</Description>
+          <Order>27</Order>
+          <Path>cmd.exe /c reg add HKU\DefUser\Software\Microsoft\GameBar /v UseNexusForGameBarEnabled /t REG_DWORD /d 0 /f &amp; reg add HKU\DefUser\Software\Microsoft\GameBar /v AutoGameModeEnabled /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Sem instalacao silenciosa de apps promocionais e sem dicas</Description>
+          <Order>28</Order>
+          <Path>cmd.exe /c for %v in (SilentInstalledApps PreInstalledApps OemPreInstalledApps SystemPaneSuggestions SoftLanding) do reg add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager /v %vEnabled /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Sem sugestoes de conteudo no Iniciar, Configuracoes e tela de bloqueio</Description>
+          <Order>29</Order>
+          <Path>cmd.exe /c for %v in (310093 338387 338388 338389 338393 353694 353696) do reg add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager /v SubscribedContent-%vEnabled /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Sem tela "Vamos concluir a configuracao do dispositivo"</Description>
+          <Order>30</Order>
+          <Path>reg.exe add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement /v ScoobeSystemSettingEnabled /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Pesquisa do usuario: sem Bing e sem Cortana</Description>
+          <Order>31</Order>
+          <Path>cmd.exe /c for %v in (BingSearchEnabled CortanaConsent) do reg add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\Search /v %v /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Pesquisa do usuario: sem sugestoes da web na caixa de pesquisa</Description>
+          <Order>32</Order>
+          <Path>reg.exe add HKU\DefUser\Software\Policies\Microsoft\Windows\Explorer /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Pesquisa do usuario: sem destaques e sem pesquisa na nuvem</Description>
+          <Order>33</Order>
+          <Path>cmd.exe /c for %v in (IsDynamicSearchBoxEnabled IsAADCloudSearchEnabled IsMSACloudSearchEnabled IsDeviceSearchHistoryEnabled) do reg add HKU\DefUser\Software\Microsoft\Windows\CurrentVersion\SearchSettings /v %v /t REG_DWORD /d 0 /f</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Description>Descarrega o registro do perfil padrao</Description>
+          <Order>34</Order>
+          <Path>reg.exe unload HKU\DefUser</Path>
+        </RunSynchronousCommand>
+
+      </RunSynchronous>
+    </component>
+  </settings>
+
+  <!-- ============================ oobeSystem =========================== -->
+  <settings pass="oobeSystem">
+    <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <InputLocale>0416:00020409</InputLocale>
+      <SystemLocale>pt-BR</SystemLocale>
+      <UILanguage>pt-BR</UILanguage>
+      <UserLocale>pt-BR</UserLocale>
+    </component>
+    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <!-- Logon automatico sem senha. Com senha, preencha <Value> aqui e na LocalAccount
+           (ou coloque a senha depois, pelo painel: ele desliga o logon automatico sozinho). -->
+      <AutoLogon>
+        <Enabled>true</Enabled>
+        <LogonCount>9999999</LogonCount>
+        <Password>
+          <Value></Value>
+          <PlainText>true</PlainText>
+        </Password>
+        <Username>SXTh3us</Username>
+      </AutoLogon>
+      <FirstLogonCommands>
+        <SynchronousCommand wcm:action="add">
+          <CommandLine>powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p = 'BingNews|BingWeather|BingSearch|Clipchamp|549981C3F5F10|Solitaire|FeedbackHub|GetHelp|Getstarted|Todos|StickyNotes|DevHome|Teams|Copilot|OfficeHub|OutlookForWindows|PowerAutomateDesktop|MicrosoftFamily|WindowsMaps|Microsoft\.People|YourPhone|WebExperience|OneDrive|Spotify|TikTok|Instagram|Facebook|WhatsApp|Disney|PrimeVideo|Netflix|CandyCrush|LinkedIn'; Get-AppxPackage -AllUsers | Where-Object { $_.Name -match $p -and -not $_.NonRemovable } | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue; Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -match $p } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue"</CommandLine>
+          <Description>Debloat final: apps que voltaram e atalhos promocionais de terceiros</Description>
+          <Order>1</Order>
+          <RequiresUserInput>false</RequiresUserInput>
+        </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <CommandLine>cmd.exe /c reg add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /ve /f &amp; reg add "HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" /v System.IsPinnedToNameSpaceTree /t REG_DWORD /d 0 /f</CommandLine>
+          <Description>Menu de contexto classico + icone do OneDrive fora do Explorador</Description>
+          <Order>2</Order>
+          <RequiresUserInput>false</RequiresUserInput>
+        </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <CommandLine>powershell.exe -NoProfile -Command "$l = New-WinUserLanguageList pt-BR; $l[0].InputMethodTips.Clear(); $l[0].InputMethodTips.Add('0416:00020409'); Set-WinUserLanguageList $l -Force"</CommandLine>
+          <Description>Teclado: so Portugues (Brasil) com layout Estados Unidos-Internacional</Description>
+          <Order>3</Order>
+          <RequiresUserInput>false</RequiresUserInput>
+        </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <CommandLine>cmd.exe /c powercfg -duplicatescheme 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c &amp; powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c &amp; powercfg /change monitor-timeout-ac 0 &amp; powercfg /change standby-timeout-ac 0 &amp; powercfg /change disk-timeout-ac 0 &amp; powercfg /h off &amp; powercfg /setacvalueindex SCHEME_CURRENT sub_processor CPMINCORES 100 &amp; powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 &amp; powercfg /setacvalueindex SCHEME_CURRENT sub_pciexpress ee12f906-d277-404b-b6da-e5fa1a576df5 0 &amp; powercfg /setactive SCHEME_CURRENT</CommandLine>
+          <Description>Energia: Alto desempenho, tela, suspensao e disco em Nunca (na tomada), sem hibernacao, sem Core Parking, USB e PCIe sem economia</Description>
+          <Order>4</Order>
+          <RequiresUserInput>false</RequiresUserInput>
+        </SynchronousCommand>
+        <!-- Abre o painel quando a area de trabalho aparecer (em segundo plano, nao trava o logon).
+             Espera o Explorer e a internet; so executa se o arquivo baixado for mesmo o SXTh3us Tweaks.
+             Se voce fizer um fork, troque o endereco abaixo pelo do seu repositorio. -->
+        <SynchronousCommand wcm:action="add">
+          <CommandLine>cmd.exe /c start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "for($i=0; $i -lt 90 -and -not (Get-Process explorer -ErrorAction SilentlyContinue); $i++){Start-Sleep 2}; [Net.ServicePointManager]::SecurityProtocol='Tls12'; $u='https://raw.githubusercontent.com/SXTheus/SXTh3us-Tweaks/main/SXTh3us-Tweaks.ps1'; $s=$null; for($i=0; $i -lt 30; $i++){try{$s=Invoke-RestMethod $u -UseBasicParsing; break}catch{Start-Sleep 6}}; if($s -match 'SXTh3us Tweaks' -and $s -match 'SXLauncher'){Invoke-Expression $s}"</CommandLine>
+          <Description>Abre o painel SXTh3us Tweaks na primeira entrada</Description>
+          <Order>5</Order>
+          <RequiresUserInput>false</RequiresUserInput>
+        </SynchronousCommand>
+      </FirstLogonCommands>
+      <OOBE>
+        <HideEULAPage>true</HideEULAPage>
+        <HideLocalAccountScreen>true</HideLocalAccountScreen>
+        <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
+        <HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
+        <ProtectYourPC>3</ProtectYourPC>
+      </OOBE>
+      <!-- Conta local de Administrador. Name vira a pasta C:\Users\Name (sem espacos);
+           DisplayName e o que aparece na tela de entrada e no Iniciar.
+           Para trocar o nome, mude Name, DisplayName e o Username do AutoLogon. -->
+      <UserAccounts>
+        <LocalAccounts>
+          <LocalAccount wcm:action="add">
+            <DisplayName>SXTh3us - Tweaks</DisplayName>
+            <Group>Administrators</Group>
+            <Name>SXTh3us</Name>
+            <Password>
+              <Value></Value>
+              <PlainText>true</PlainText>
+            </Password>
+          </LocalAccount>
+        </LocalAccounts>
+      </UserAccounts>
+    </component>
+  </settings>
+
+</unattend>

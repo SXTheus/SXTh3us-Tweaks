@@ -1,0 +1,6 @@
+# guia pessoal de publicacao (nao vai para o GitHub)
+GUIA-GITHUB.md
+
+# arquivos que o painel cria (por garantia)
+settings.json
+*.log
