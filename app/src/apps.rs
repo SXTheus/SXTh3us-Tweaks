@@ -166,18 +166,19 @@ fn like(pattern: &str, name: &str) -> bool {
     Regex::new(&format!("(?i)^{}$", rx.join(".*"))).is_ok_and(|r| r.is_match(name))
 }
 
+/// So conta como erro se o app nao saiu. A lista de apps que voltam em contas novas e um extra: ha Windows que
+/// nega essa leitura, e o -AllUsers ja cuida dela.
+const REMOVE_APPX: &str = "$n = $env:SX_ARG; $err = $null; \
+     foreach ($p in @(Get-AppxPackage -AllUsers -Name $n | Where-Object { -not $_.NonRemovable })) { try { Remove-AppxPackage -Package $p.PackageFullName -AllUsers } catch { try { Remove-AppxPackage -Package $p.PackageFullName } catch { $err = $_ } } }; \
+     try { foreach ($p in @(Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like $n })) { Remove-AppxProvisionedPackage -Online -PackageName $p.PackageName | Out-Null } } catch { }; \
+     if ($err) { throw $err }";
+
 pub fn remove(id: &str, sid: &str, j: &mut Journal) -> Result<(), String> {
     if id == "OneDrive" {
         return remove_one_drive(sid, j);
     }
     let r = removables().into_iter().find(|r| r.id == id).ok_or("app desconhecido")?;
-    sys::powershell(
-        "$n = $env:SX_ARG; $err = $null; \
-         foreach ($p in @(Get-AppxPackage -AllUsers -Name $n | Where-Object { -not $_.NonRemovable })) { try { Remove-AppxPackage -Package $p.PackageFullName -AllUsers } catch { try { Remove-AppxPackage -Package $p.PackageFullName } catch { $err = $_ } } }; \
-         foreach ($p in @(Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like $n })) { try { Remove-AppxProvisionedPackage -Online -PackageName $p.PackageName | Out-Null } catch { } }; \
-         if ($err) { throw $err }",
-        &r.pkg,
-    )?;
+    sys::powershell(REMOVE_APPX, &r.pkg)?;
     if id == "MicrosoftXboxGamingOverlay" {
         // sem a Game Bar, jogos abrem um aviso "precisa de um app": aponta os links para um programa inofensivo
         for p in ["ms-gamingoverlay", "ms-gamebar", "ms-gamebarservices"] {
@@ -210,6 +211,22 @@ fn remove_one_drive(sid: &str, j: &mut Journal) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Os comandos do Windows sao trocados por funcoes de mentira: nada e removido.
+    #[test]
+    fn removal_only_fails_when_the_app_stays() {
+        let fake = |remove: &str, list: &str| {
+            let script = format!(
+                "function Get-AppxPackage {{ [pscustomobject]@{{ NonRemovable = $false; PackageFullName = 'teste' }} }}; \
+                 function Remove-AppxPackage {{ {remove} }}; function Get-AppxProvisionedPackage {{ {list} }}; function Remove-AppxProvisionedPackage {{ }}; {REMOVE_APPX}"
+            );
+            sys::powershell(&script, "teste")
+        };
+        assert!(fake("", "").is_ok());
+        assert!(fake("", "throw 'Acesso negado.'").is_ok());
+        assert_eq!(fake("throw 'em uso'", "").unwrap_err(), "em uso");
+        assert_eq!(fake("throw 'em uso'", "throw 'Acesso negado.'").unwrap_err(), "em uso");
+    }
 
     #[test]
     fn catalogs_are_valid() {

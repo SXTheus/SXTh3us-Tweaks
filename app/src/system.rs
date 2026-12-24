@@ -88,8 +88,9 @@ pub fn run(exe: &str, args: &[&str]) -> Res<String> {
 }
 
 /// Poucos itens so existem como cmdlet. `arg` chega como $env:SX_ARG (nunca dentro do comando).
+/// O exit 0 e preciso: sem ele, um erro ja tratado dentro do script ainda faz o PowerShell sair com 1.
 pub fn powershell(script: &str, arg: &str) -> Res<String> {
-    let full = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; try {{ {script} }} catch {{ [Console]::Out.Write($_.Exception.Message); exit 1 }}");
+    let full = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; try {{ {script}; exit 0 }} catch {{ [Console]::Out.Write($_.Exception.Message); exit 1 }}");
     let out = Command::new(system_dir().join(r"WindowsPowerShell\v1.0\powershell.exe"))
         .args(["-NoProfile", "-NonInteractive", "-Command", &full])
         .env("SX_ARG", arg)

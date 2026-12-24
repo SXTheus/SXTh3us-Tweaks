@@ -558,7 +558,10 @@ async function afterRun(op, results) {
     else if (r.st === 'ok') S.turnedOff.delete(r.id);
   }
   if (op === 'install') { ok.forEach((id) => S.install.delete(id)); await load.installed(true); }
-  if (op === 'remove') { ok.forEach((id) => S.remove.delete(id)); await load.removable(true); }
+  if (op === 'remove') { // o que nao esta mais no PC sai da selecao, mesmo que o Windows tenha reclamado
+    await load.removable(true);
+    S.remove = new Set([...S.remove].filter((id) => !ok.includes(id) && S.removable.includes(id)));
+  }
   if (op === 'clean') await load.sizes(true);
   if (op === 'fix') await load.health(true);
   if (op !== 'clean' && op !== 'install') { await load.status(true); resetWanted(); }
