@@ -641,7 +641,14 @@ function go(page) {
   savePrefs();
   render();
   $('main').scrollTop = 0;
+  if (page === 'apps' && !busy) freshApps();
 }
+/// Le de novo o que ja estava na tela: algo pode ter sido instalado ou removido por fora.
+function freshApps() {
+  if (S.installed) load.installed(true);
+  if (S.removable) load.removable(true);
+}
+addEventListener('focus', () => { if (S.page === 'apps' && !busy && !dialog.open) freshApps(); });
 
 // ---------------------------------------------------------------- inicio
 document.querySelectorAll('[data-lang]').forEach((n) => n.addEventListener('click', () => { localStorage.lang = n.dataset.lang; S.lang = n.dataset.lang === 'en' ? 1 : 0; render(); }));
