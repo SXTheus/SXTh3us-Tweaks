@@ -40,8 +40,8 @@ if (-not $Exe) {
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "A versão $version é de teste. Acerte no Cargo.toml antes de publicar." }
     Push-Location $PSScriptRoot
     try {
-        cargo test; if ($LASTEXITCODE) { throw 'Os testes falharam.' }
-        cargo build --release; if ($LASTEXITCODE) { throw 'Não compilou.' }
+        cmd /c 'cargo test 2>&1'; if ($LASTEXITCODE) { throw 'Os testes falharam.' }
+        cmd /c 'cargo build --release 2>&1'; if ($LASTEXITCODE) { throw 'Não compilou.' }
     } finally { Pop-Location }
     $Exe = "$PSScriptRoot\target\release\sxth3us-tweaks.exe"
 }
