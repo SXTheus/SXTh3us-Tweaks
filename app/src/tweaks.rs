@@ -144,7 +144,7 @@ impl Engine {
             done.reboot |= sys::disable_service(j, s)?;
         }
         if !d.tasks.is_empty() {
-            let t = self.tasks.as_ref().ok_or("o Agendador de Tarefas nao respondeu")?;
+            let t = self.tasks.as_ref().ok_or("o Agendador de Tarefas não respondeu")?;
             for s in &d.tasks {
                 done.kept += t.disable(j, s)?;
             }
@@ -210,7 +210,7 @@ impl Engine {
     pub fn reset(&self, id: &str, j: &mut Journal) -> Result<(), String> {
         const PREFETCH: &str = r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
         if !self.can_reset(id) {
-            return Err("este ajuste nao tem um padrao unico para voltar".into());
+            return Err("este ajuste não tem um padrão único para voltar".into());
         }
         match id {
             "PowerPlan" => {
@@ -276,7 +276,7 @@ impl Engine {
             Undo::Reg { path, name, old } => reg::restore(path, name, old),
             Undo::Key { path } => reg::remove_if_empty(path),
             Undo::Svc { name, start, delayed } => sys::restore_service(name, *start, *delayed),
-            Undo::Task { path } => self.tasks.as_ref().ok_or("o Agendador de Tarefas nao respondeu")?.enable(path),
+            Undo::Task { path } => self.tasks.as_ref().ok_or("o Agendador de Tarefas não respondeu")?.enable(path),
             Undo::Power { scheme, sub, setting, value } => sys::restore_power(scheme, sub, setting, *value),
             Undo::Scheme { guid } => sys::restore_scheme(guid),
             Undo::Hibernate => sys::run("powercfg.exe", &["/hibernate", "on"]).map(drop),

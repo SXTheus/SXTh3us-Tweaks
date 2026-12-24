@@ -11,7 +11,7 @@ pub fn user_path(path: &str, sid: &str) -> String {
 }
 
 fn split(path: &str) -> Result<(RegKey, &str), String> {
-    let (hive, sub) = path.split_once('\\').ok_or("caminho de registro invalido")?;
+    let (hive, sub) = path.split_once('\\').ok_or("caminho de registro inválido")?;
     let root = match hive {
         "HKLM" => HKEY_LOCAL_MACHINE,
         "HKU" => HKEY_USERS,
@@ -133,7 +133,7 @@ pub fn restore(path: &str, name: &str, old: &Option<Old>) -> Result<(), String> 
             4 => REG_DWORD,
             7 => REG_MULTI_SZ,
             11 => REG_QWORD,
-            k => return Err(format!("{path}\\{name}: tipo {k} nao suportado")),
+            k => return Err(format!("{path}\\{name}: tipo {k} não suportado")),
         };
         let bytes = (0..o.hex.len() / 2)
             .map(|i| o.hex.get(i * 2..i * 2 + 2).and_then(|h| u8::from_str_radix(h, 16).ok()))

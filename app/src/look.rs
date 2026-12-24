@@ -83,7 +83,7 @@ fn palette(c: [u8; 3]) -> Vec<u8> {
 }
 
 pub fn set_accent(hex: &str, bar: bool, title: bool) -> Result<(), String> {
-    let c = parse_hex(hex).ok_or("cor invalida")?;
+    let c = parse_hex(hex).ok_or("cor inválida")?;
     let abgr = |c: [u8; 3]| u32::from_le_bytes([c[0], c[1], c[2], 0xFF]);
     let argb = u32::from_le_bytes([c[2], c[1], c[0], 0xC4]);
     change(|j| {
@@ -101,7 +101,7 @@ pub fn set_accent(hex: &str, bar: bool, title: bool) -> Result<(), String> {
 
 pub fn set_wallpaper(png: &[u8]) -> Result<(), String> {
     if !png.starts_with(b"\x89PNG\r\n\x1a\n") || png.len() > 80 << 20 {
-        return Err("imagem invalida".into());
+        return Err("imagem inválida".into());
     }
     let dir = sys::pictures_dir()?.join("SXTh3us");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;

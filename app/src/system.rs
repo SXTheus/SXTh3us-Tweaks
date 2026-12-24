@@ -83,7 +83,7 @@ pub fn run(exe: &str, args: &[&str]) -> Res<String> {
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
-        Err(format!("{exe}: codigo {}", out.status.code().unwrap_or(-1)))
+        Err(format!("{exe}: código {}", out.status.code().unwrap_or(-1)))
     }
 }
 
@@ -328,7 +328,7 @@ pub fn active_scheme() -> Res<GUID> {
         let mut p: *mut GUID = std::ptr::null_mut();
         let rc = PowerGetActiveScheme(None, &mut p);
         if rc != ERROR_SUCCESS || p.is_null() {
-            return Err("plano de energia nao encontrado".into());
+            return Err("plano de energia não encontrado".into());
         }
         let g = *p;
         let _ = LocalFree(Some(HLOCAL(p as *mut c_void)));
@@ -453,7 +453,7 @@ pub fn broadcast(area: &str) {
 pub fn run_any(exe: &str, args: &[&str], ok: &[i32]) -> Res<i32> {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     let code = exit_code(&system_dir().join(exe).to_string_lossy(), &args)?;
-    if ok.contains(&code) { Ok(code) } else { Err(format!("{exe}: codigo {code}")) }
+    if ok.contains(&code) { Ok(code) } else { Err(format!("{exe}: código {code}")) }
 }
 
 pub fn exit_code(path: &str, args: &[String]) -> Res<i32> {
@@ -479,7 +479,7 @@ pub fn stop_service(name: &str) -> Res<bool> {
             std::thread::sleep(Duration::from_millis(250));
         }
     }
-    Err(format!("{name}: o servico nao parou"))
+    Err(format!("{name}: o serviço não parou"))
 }
 
 pub fn start_service(name: &str) -> Res {

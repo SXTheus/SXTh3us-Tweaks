@@ -1,0 +1,30 @@
+name: Relatar um problema / Report a problem
+description: Algo não funcionou como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Antes de enviar um print, confira se ele não mostra seu nome, e-mail ou chaves.
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Diga em qual tela, o que você clicou e o que esperava.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Versão do app
+      description: Aparece na tela Sobre.
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows
+      placeholder: Windows 11 Pro 25H2
+    validations: { required: true }
+  - type: dropdown
+    id: undo
+    attributes:
+      label: O Histórico conseguiu desfazer?
+      options: ["Não tentei", "Sim", "Não", "Não se aplica"]

@@ -1,0 +1,14 @@
+name: Sugerir uma ideia / Suggest an idea
+description: Um ajuste, programa ou melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Qual é a ideia?
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: O que ela melhora?
+      description: Se for um ajuste do Windows, um link que mostre o efeito ajuda muito.

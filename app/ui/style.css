@@ -170,10 +170,22 @@ input[type="checkbox"].sw { appearance: none; width: 40px; height: 22px; border-
 .sev.ok { color: var(--good); }
 .sev.info { color: var(--muted); }
 
+/* sobre e atualizacao */
+.who-made { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+.who-made .mark { width: 60px; height: 60px; flex: none; }
+.by { color: var(--muted); margin-top: 2px; }
+.by b { color: var(--text); }
+.news { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px 12px 18px; margin-bottom: 20px; background: color-mix(in srgb, var(--accent) 20%, var(--surface)); border-radius: 14px; }
+.news > div { flex: 1 1 14rem; }
+.news p { color: var(--muted); font-size: .8125rem; }
+.dot-new { width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--accent-text); }
+.narrow .dot-new { position: absolute; margin: -16px 0 0 22px; }
+
 /* opcoes */
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; flex-wrap: wrap; padding: calc(var(--gap) + 3px) 18px; }
 .opt + .opt { border-top: 1px solid var(--line); }
 .opt > div:first-child { flex: 1 1 14rem; }
+.opt > div:first-child > label { font-weight: 600; }
 .opt p { color: var(--muted); font-size: .8125rem; }
 .seg { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--raised); }
 .seg button { padding: 5px 13px; border-radius: 7px; color: var(--muted); }

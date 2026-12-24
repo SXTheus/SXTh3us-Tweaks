@@ -6,7 +6,7 @@ const win = window.__TAURI__.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- estado
-const DEFAULTS = { theme: 'dark', accent: '#2468ff', winColor: false, density: 'cozy', scale: 100, motion: 'system', start: 'home', last: 'home' };
+const DEFAULTS = { theme: 'dark', accent: '#2468ff', winColor: false, density: 'cozy', scale: 100, motion: 'system', start: 'home', last: 'home', point: true, check: true };
 const prefs = { ...DEFAULTS };
 try { Object.assign(prefs, JSON.parse(localStorage.prefs ?? '{}')); } catch { /* preferencias danificadas: usa o padrao */ }
 if (prefs.accent === '#7aa5ff') prefs.accent = DEFAULTS.accent; // o azul antigo, mais fraco
@@ -22,6 +22,7 @@ const S = {
   sizes: null, clean: null, health: null, dns: null, look: null,
   color: '#2468ff', colorBar: false, colorTitle: false, wall: 'Rings',
   reboot: false, winAccent: null,
+  version: '', up: { st: 'idle' }, upLater: false,
 };
 const data = { tweaks: {}, apps: [], remove: [], clean: [] };
 
@@ -173,7 +174,7 @@ function facts() {
     S.reboot || ids.some((id) => stateOf(id) === 'wait') ? li(t('homeReboot'), t('rebootNow'), askReboot, 'warn') : null,
     li(todo ? t('homeTodo', name, things(todo)) : t('homeAll', name), t('seeEach'), () => { S.filter = 'profile'; go('tweaks'); }),
     foreign ? li(many(foreign, 'homeOff1', 'homeOff')) : null,
-    li(t('homeOn', ids.filter((id) => isOn(stateOf(id))).length)),
+    li(many(ids.filter((id) => isOn(stateOf(id))).length, 'homeOn1', 'homeOn')),
     drift.length ? li(t('homeDrift', drift.map(nameOf).join(', ')), null, null, 'warn') : null,
     last ? li(t('homeUndo', when(last)), t('seeHistory'), () => go('history')) : null,
   ];
@@ -396,10 +397,57 @@ pages.settings = () => [
     opt(t('sScale'), '', seg('scale', prefs.scale, [100, 115, 130, 150].map((v) => [v, `${v}%`]), (v) => setPref('scale', v))),
     opt(t('sDensity'), '', seg('density', prefs.density, [['cozy', t('sCozy')], ['compact', t('sCompact')]], (v) => setPref('density', v))),
     opt(t('sMotion'), '', seg('motion', prefs.motion, [['system', t('sSystem')], ['reduced', t('sReduced')]], (v) => setPref('motion', v))),
-    opt(t('sStart'), '', seg('start', prefs.start, [['home', l(PAGES.home)], ['last', t('sLast')]], (v) => setPref('start', v)))),
+    opt(t('sStart'), '', seg('start', prefs.start, [['home', l(PAGES.home)], ['last', t('sLast')]], (v) => setPref('start', v))),
+    opt(t('point'), t('pointHint'), toggle('s_point', prefs.point, (v) => setPref('point', v)))),
   el('div', { className: 'actions' }, btn(t('sReset'), () => { Object.assign(prefs, DEFAULTS, { last: 'settings' }); savePrefs(); applyPrefs(); render(); }))),
-  el('section', {}, el('h2', { textContent: t('about') }), p(t('aboutText'), 'hint')),
 ];
+
+const link = (id) => guard(invoke('open_link', { id }));
+pages.about = () => {
+  const u = S.up, r = u.release;
+  const name = { idle: t('upIdle'), busy: t('upBusy'), ok: t('upOk'), new: r && t('upNew', r.version), fail: t('upFail') }[u.st];
+  const hint = u.st === 'fail' ? u.msg : r ? l(r.notes) : u.at ? t('upAt', new Date(u.at).toLocaleTimeString(S.lang ? 'en' : 'pt-BR', { timeStyle: 'short' })) : '';
+  const mark = document.querySelector('.mark').cloneNode(true);
+  return [
+    el('div', { className: 'who-made' }, mark, el('div', {}, el('h1', { textContent: 'SXTh3us Tweaks' }),
+      el('p', { className: 'by' }, `${t('aboutBy')} `, el('b', { textContent: 'SXTh3us' }), S.version ? ` · ${t('aboutVersion', S.version)}` : ''))),
+    p(t('aboutWhat'), 'hint'),
+    el('div', { className: 'actions' }, btn(t('github'), () => link('repo'), 'btn main', { id: 'gh' }), btn(t('news'), () => link('releases'), 'btn', { id: 'gh_news' }), btn(t('report'), () => link('issues'), 'btn', { id: 'gh_bug' })),
+    el('section', {}, el('h2', { textContent: t('upTitle') }), el('div', { className: 'list' },
+      opt(name, hint, r ? btn(t('upNow'), updateNow, 'btn main', { id: 'up' }) : btn(t('upCheck'), () => checkUpdate(), 'btn', { id: 'up', disabled: u.st === 'busy' })),
+      opt(t('upAuto'), t('upAutoHint'), toggle('s_check', prefs.check, (v) => setPref('check', v))))),
+    el('section', {}, el('h2', { textContent: t('infoTitle') }), el('div', { className: 'list' },
+      opt(t('license'), t('licenseHint'), btn(t('read'), () => link('license'), 'btn', { id: 'gh_lic', ariaLabel: `${t('read')}: ${t('license')}` })),
+      el('div', { className: 'opt' }, el('div', {}, el('b', { textContent: t('privacy') }), p(t('privacyHint')))),
+      el('div', { className: 'opt' }, el('div', {}, el('b', { textContent: t('indep') }), p(t('indepHint')))))),
+  ];
+};
+
+// ---------------------------------------------------------------- atualizacao
+/// Ao abrir ela e silenciosa: so aparece se houver versao nova.
+async function checkUpdate(quiet = false) {
+  if (S.up.st === 'busy') return;
+  const draw = () => { if (!busy) render(); };
+  if (!quiet) { S.up = { st: 'busy' }; draw(); }
+  try {
+    const release = await invoke('update_check');
+    S.up = release ? { st: 'new', release } : { st: 'ok', at: Date.now() };
+  } catch (e) { S.up = quiet ? { st: 'idle' } : { st: 'fail', msg: String(e) }; }
+  draw();
+}
+const newBanner = () => (S.up.release && !S.upLater ? el('div', { className: 'news', role: 'status' }, el('div', {}, el('b', { textContent: t('upNew', S.up.release.version) }), p(l(S.up.release.notes))),
+  btn(t('later'), () => { S.upLater = true; render(); }, 'btn', { id: 'up_later' }), btn(t('upNow'), updateNow, 'btn main', { id: 'up_now' })) : null);
+async function updateNow() {
+  if (busy) return;
+  busy = true;
+  const bar = el('progress', { max: 100, value: 0, ariaLabel: t('upRun', S.up.release.version) });
+  show(el('h2', { textContent: t('upRun', S.up.release.version) }), bar, p(t('upRunHint'), 'hint'));
+  const stop = await listen('update', (e) => { bar.value = e.payload; });
+  try { await invoke('update_install'); } catch (e) { // se deu certo, o app fecha e abre na versao nova
+    show(el('h2', { textContent: t('upBad') }), p(String(e), 'bad'), p(t('upBadHint')),
+      el('div', { className: 'foot' }, btn(t('upPage'), () => link('releases')), btn(t('done'), closeDialog, 'btn main', { id: 'yes' })));
+  } finally { stop(); busy = false; }
+}
 
 // ---------------------------------------------------------------- barra de acao
 function drawBar() {
@@ -452,7 +500,6 @@ function ask(head, text, ids, yes, run) {
 }
 const askReboot = () => ask(t('rebootNow'), t('rebootAsk'), [], t('rebootNow'), () => guard(invoke('reboot')));
 
-let point = true;
 function review() {
   const c = changes();
   if (!c.all.length) { closeDialog(); return; }
@@ -463,7 +510,7 @@ function review() {
       keep && x.risk > 1 ? p(`${t(`risk${x.risk}`)}. ${l(x.why)}`, `r${x.risk} warn`) : null,
       !keep && othersOf(id).length ? p(t('ofOther', othersOf(id).map((o) => l(o.name)).join(', '))) : null, x.reboot ? p(t('reboot')) : null));
   };
-  const pt = el('input', { type: 'checkbox', className: 'cb', id: 'pt', checked: point, onchange: () => { point = pt.checked; } });
+  const pt = el('input', { type: 'checkbox', className: 'cb', id: 'pt', checked: prefs.point, onchange: () => { prefs.point = pt.checked; savePrefs(); } });
   const top = dialog.querySelector('.scroll')?.scrollTop ?? 0;
   show(el('h2', { textContent: t('reviewTitle') }),
     el('div', { className: 'scroll' },
@@ -471,7 +518,7 @@ function review() {
       c.off.length ? [el('h3', { textContent: t('willUndo') }), ...c.off.map(row)] : null),
     el('div', { className: 'check' }, pt, el('label', { htmlFor: 'pt', textContent: t('point') }), p(t('pointHint'))),
     p(t('admin'), 'hint'),
-    el('div', { className: 'foot' }, btn(t('cancel'), closeDialog), btn(many(c.all.length, 'apply1', 'applyN'), () => runOp('apply', [...c.on, ...c.off.map((id) => `-${id}`)], 'runApply', point), 'btn main', { id: 'yes' })));
+    el('div', { className: 'foot' }, btn(t('cancel'), closeDialog), btn(many(c.all.length, 'apply1', 'applyN'), () => runOp('apply', [...c.on, ...c.off.map((id) => `-${id}`)], 'runApply', prefs.point), 'btn main', { id: 'yes' })));
   dialog.querySelector('.scroll').scrollTop = top;
 }
 
@@ -570,15 +617,15 @@ const needs = { apps: () => { load.installed(); if (S.appTab === 'remove') load.
 function render() {
   const main = $('main'), top = main.scrollTop, focus = document.activeElement?.id;
   document.documentElement.lang = S.lang ? 'en' : 'pt-BR';
-  $('build').textContent = t('build');
+  $('build').textContent = S.version && t(S.version.includes('-') ? 'buildDev' : 'build', S.version.split('-')[0]);
   document.querySelectorAll('[data-label]').forEach((n) => { n.ariaLabel = n.title = t(n.dataset.label); });
   document.querySelectorAll('[data-lang]').forEach((n) => { n.ariaPressed = String((n.dataset.lang === 'en') === Boolean(S.lang)); });
   $('nav').replaceChildren(...Object.entries(PAGES).map(([id, name]) => {
-    const b = el('button', { type: 'button', id: `n_${id}`, title: document.body.classList.contains('narrow') ? l(name) : '', className: id === 'settings' ? 'last' : '', onclick: () => go(id) }, icon(ICONS[id]), el('span', { textContent: l(name) }));
+    const b = el('button', { type: 'button', id: `n_${id}`, title: document.body.classList.contains('narrow') ? l(name) : '', className: id === 'settings' ? 'last' : '', onclick: () => go(id) }, icon(ICONS[id]), el('span', { textContent: l(name) }), id === 'about' && S.up.release ? el('i', { className: 'dot-new', title: t('upNew', S.up.release.version) }) : null);
     if (id === S.page) b.setAttribute('aria-current', 'page');
     return b;
   }));
-  main.replaceChildren(...pages[S.page]().flat(3).filter(Boolean));
+  main.replaceChildren(...[S.page === 'about' ? null : newBanner(), ...pages[S.page]()].flat(3).filter(Boolean));
   drawBar();
   main.scrollTop = top;
   needs[S.page]?.();
@@ -613,6 +660,8 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { i
   } finally {
     await win.show();
   }
+  invoke('version').then((v) => { S.version = v; if (!busy) render(); });
+  if (prefs.check) checkUpdate(true);
   const [hw] = await Promise.allSettled([invoke('hardware'), load.status(), load.look()]);
   S.hw = hw.status === 'fulfilled' ? hw.value : { disk: 'unknown', ram_gb: 0 };
   resetWanted();

@@ -10,6 +10,7 @@ const ICONS = {
   look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 2-1 1.600-2.100-.6-1.500.2-2.900 1.900-2.900H18a2 2 0 0 0 2-2c0-5-3.600-9-8-9z"/><path d="M8 11h.01M11 8h.01M15 9h.01"/>',
   tools: '<path d="M14.500 6.500a4 4 0 0 1 5-2l-2.500 2.500.5 2 2 .5L22 7a4 4 0 0 1-5.500 5L9 19.500A2.100 2.100 0 0 1 6 16.500L13.500 9a4 4 0 0 1 1-2.500z" transform="translate(-1.500)"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.700"/>',
+  about: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11.200v5M12 7.800h.01"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/>',
 };
 
@@ -23,6 +24,7 @@ const PAGES = {
   tools: ['Ferramentas', 'Tools'],
   history: ['Histórico', 'History'],
   settings: ['Configurações', 'Settings'],
+  about: ['Sobre', 'About'],
 };
 
 // tres niveis: cada um inclui tudo dos anteriores, e aqui fica so o que ele acrescenta
@@ -144,7 +146,7 @@ const SWATCHES = [
 const WALLS = { Rings: ['Anéis', 'Rings'], Waves: ['Ondas', 'Waves'], Hex: ['Hexágonos', 'Hexagons'], Aurora: ['Aurora', 'Aurora'], Minimal: ['Mínimo', 'Minimal'] };
 
 const TX = {
-  build: ['v2, em teste', 'v2, testing'],
+  build: ['v{0}', 'v{0}'], buildDev: ['v{0}, em teste', 'v{0}, testing'],
   min: ['Minimizar', 'Minimize'], max: ['Maximizar', 'Maximize'], close: ['Fechar', 'Close'],
   reading: ['Lendo…', 'Reading…'], unknown: ['Não identificado', 'Not identified'],
   cancel: ['Cancelar', 'Cancel'], done: ['Concluir', 'Done'], undo: ['Desfazer', 'Undo'], open: ['Abrir', 'Open'], retry: ['Tentar de novo', 'Try again'],
@@ -155,6 +157,7 @@ const TX = {
   focus: ['Escolha o nível', 'Choose a level'],
   pick: ['Recomendado', 'Recommended'],
   now: ['Agora', 'Right now'],
+  homeOn1: ['1 ajuste já está ativo neste PC.', '1 tweak is already active on this PC.'],
   homeOn: ['{0} ajustes já estão ativos neste PC.', '{0} tweaks are already active on this PC.'],
   homeTodo: ['O perfil {0} ainda muda {1}.', 'The {0} profile still changes {1}.'],
   homeAll: ['Tudo do perfil {0} já está ativo.', 'Everything in the {0} profile is already active.'],
@@ -248,6 +251,18 @@ const TX = {
   sColorFixed: ['O tom foi ajustado um pouco para o texto continuar legível.', 'The shade was adjusted slightly so text stays readable.'],
   sDensity: ['Espaçamento', 'Spacing'], sCozy: ['Confortável', 'Comfortable'], sCompact: ['Compacto', 'Compact'],
   sScale: ['Tamanho do texto', 'Text size'], sMotion: ['Animações', 'Animations'], sReduced: ['Reduzidas', 'Reduced'], sStart: ['Abrir em', 'Open on'], sLast: ['Última tela', 'Last screen'],
-  sReset: ['Restaurar padrão', 'Restore defaults'], about: ['Sobre', 'About'],
-  aboutText: ['SXTh3us Tweaks 2, gratuito e de código aberto. Não coleta dados e só usa a internet quando você instala programas, repara o Windows ou testa o DNS.', 'SXTh3us Tweaks 2, free and open source. It collects no data and only uses the internet when you install programs, repair Windows or test DNS.'],
+  sReset: ['Restaurar padrão', 'Restore defaults'],
+
+  aboutWhat: ['Deixa o Windows 11 leve, rápido e do seu jeito, e guarda o que mudou para você poder voltar.', 'Makes Windows 11 light, fast and yours, and saves what it changed so you can go back.'],
+  aboutBy: ['Criado por', 'Created by'], aboutVersion: ['Versão {0}', 'Version {0}'],
+  github: ['Ver no GitHub', 'View on GitHub'], report: ['Relatar um problema', 'Report a problem'], news: ['Novidades', 'What’s new'],
+  upTitle: ['Atualizações', 'Updates'],
+  upIdle: ['Ainda não verificado', 'Not checked yet'], upBusy: ['Verificando…', 'Checking…'], upOk: ['Você está na versão mais recente', 'You are on the latest version'], upNew: ['Versão {0} disponível', 'Version {0} available'], upFail: ['Não deu para verificar', 'Could not check'],
+  upAt: ['Verificado às {0}', 'Checked at {0}'], upCheck: ['Verificar atualizações', 'Check for updates'], upNow: ['Atualizar agora', 'Update now'],
+  upAuto: ['Verificar ao abrir', 'Check on open'], upAutoHint: ['Só avisa. Nada é instalado sem você clicar.', 'It only tells you. Nothing is installed unless you click.'],
+  upRun: ['Atualizando para a versão {0}', 'Updating to version {0}'], upRunHint: ['O app fecha e abre sozinho na versão nova.', 'The app closes and reopens by itself on the new version.'], upBad: ['Não deu para atualizar', 'Could not update'], upBadHint: ['Você continua na versão atual. Se preferir, baixe pelo GitHub.', 'You are still on the current version. You can also download it from GitHub.'], upPage: ['Baixar pelo GitHub', 'Download from GitHub'],
+  infoTitle: ['Informações', 'Information'],
+  license: ['Licença', 'License'], licenseHint: ['MIT, gratuito e de código aberto.', 'MIT, free and open source.'], read: ['Ler', 'Read'],
+  privacy: ['Privacidade', 'Privacy'], indep: ['Projeto independente', 'Independent project'], indepHint: ['Sem ligação com a Microsoft nem com os donos dos programas citados.', 'Not affiliated with Microsoft or the owners of the programs mentioned.'],
+  privacyHint: ['Não coleta dados e não tem conta. Só usa a internet para verificar atualizações, instalar programas, reparar o Windows e testar o DNS.', 'Collects no data and has no account. It only uses the internet to check for updates, install programs, repair Windows and test DNS.'],
 };

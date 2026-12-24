@@ -10,6 +10,7 @@ mod look;
 mod reg;
 mod system;
 mod tweaks;
+mod update;
 mod worker;
 
 use serde::Serialize;
@@ -70,8 +71,46 @@ fn clean_sizes() -> HashMap<&'static str, Option<u64>> {
 /// Abre a pagina oficial de um programa do catalogo (nunca um endereco vindo da tela).
 #[tauri::command(async)]
 fn open_page(id: String) -> Result<(), String> {
-    let url = apps::page(&id).ok_or("programa sem pagina")?;
+    let url = apps::page(&id).ok_or("programa sem página")?;
     shell_open(&url)
+}
+
+/// Paginas do projeto.
+#[tauri::command(async)]
+fn open_link(id: String) -> Result<(), String> {
+    let path = match id.as_str() {
+        "repo" => "",
+        "issues" => "/issues",
+        "releases" => "/releases",
+        "license" => "/blob/main/LICENSE",
+        _ => return Err("página desconhecida".into()),
+    };
+    shell_open(&format!("{}{path}", update::REPO))
+}
+
+#[tauri::command]
+fn version() -> &'static str {
+    update::current()
+}
+
+#[tauri::command(async)]
+fn update_check() -> Result<Option<update::Release>, String> {
+    update::check()
+}
+
+/// Confere de novo com o GitHub (nada vem da tela), troca o programa e abre a versao nova.
+#[tauri::command(async)]
+fn update_install(app: AppHandle) -> Result<(), String> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("espere a operação atual terminar".into());
+    }
+    let _busy = Busy;
+    let r = update::check()?.ok_or("você já está na versão mais recente")?;
+    update::install(&r, |pct| {
+        let _ = app.emit("update", pct);
+    })?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -100,7 +139,7 @@ fn open_settings(id: String) -> Result<(), String> {
 
 fn shell_open(target: &str) -> Result<(), String> {
     let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL) };
-    if r.0 as usize > 32 { Ok(()) } else { Err("o Windows nao conseguiu abrir".into()) }
+    if r.0 as usize > 32 { Ok(()) } else { Err("o Windows não conseguiu abrir".into()) }
 }
 
 #[tauri::command(async)]
@@ -132,7 +171,7 @@ fn look_accent(color: String, bar: bool, title: bool) -> Result<(), String> {
 fn look_wallpaper(request: tauri::ipc::Request<'_>) -> Result<(), String> {
     match request.body() {
         tauri::ipc::InvokeBody::Raw(png) => look::set_wallpaper(png),
-        _ => Err("imagem invalida".into()),
+        _ => Err("imagem inválida".into()),
     }
 }
 
@@ -157,7 +196,7 @@ impl Drop for Busy {
 #[tauri::command(async)]
 fn run(app: AppHandle, op: String, ids: Vec<String>, restore: bool) -> Result<Value, String> {
     if BUSY.swap(true, Ordering::SeqCst) {
-        return Err("ja existe uma operacao em andamento".into());
+        return Err("já existe uma operação em andamento".into());
     }
     let _busy = Busy;
     let admin: Vec<String> = if op == "clean" { ids.iter().filter(|i| clean::needs_admin(i)).cloned().collect() } else { ids.clone() };
@@ -189,7 +228,7 @@ fn elevate
         !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric())
     };
     if !worker::OPS.contains(&op) || !ids.iter().all(|i| safe(i)) {
-        return Err("pedido invalido".into());
+        return Err("pedido inválido".into());
     }
     let run = now_ms().to_string();
     let ids = if ids.is_empty() { "-".to_string() } else { ids.join(",") };
@@ -259,8 +298,9 @@ fn main() {
     if args.first().is_some_and(|a| a == "--worker") {
         std::process::exit(worker::main(&args[1..]));
     }
+    update::cleanup();
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, open_page, run, reboot])
+        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, open_page, open_link, version, update_check, update_install, run, reboot])
         .run(tauri::generate_context!())
-        .expect("nao foi possivel abrir a janela");
+        .expect("não foi possível abrir a janela");
 }
