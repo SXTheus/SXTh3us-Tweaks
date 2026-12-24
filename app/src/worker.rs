@@ -302,6 +302,8 @@ fn tools(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
             // 3010 = consertou e precisa reiniciar
             "RepairImage" => sys::run_any("dism.exe", &["/Online", "/Cleanup-Image", "/RestoreHealth"], &[0, 3010]).map(|c| end.reboot |= c == 3010),
             "RepairFiles" => sys::run_any("sfc.exe", &["/scannow"], &[0]).map(drop),
+            // fora do Historico de proposito: religar com uma senha ja criada daria erro a cada entrada
+            "AutoLogonOff" => reg::set_plain(WINLOGON, "AutoAdminLogon", &reg::text("0")),
             _ => {
                 j.id = "Dns".into();
                 dns::apply(id, &mut j)
@@ -314,6 +316,13 @@ fn tools(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
     }
     close_journal(j, file);
     Ok(end)
+}
+
+const WINLOGON: &str = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon";
+
+/// O PC entra sozinho, sem pedir senha.
+pub fn auto_logon() -> bool {
+    reg::read_text(WINLOGON, "AutoAdminLogon").is_some_and(|v| v == "1")
 }
 
 fn restore_point() -> Result<(), String> {

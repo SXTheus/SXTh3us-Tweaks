@@ -8,16 +8,16 @@
   - Conta local "SXTh3us" (Administrador) SEM senha e com logon automatico. Nome de exibicao:
     "SXTh3us - Tweaks". O nome da conta fica sem espacos porque ele vira a pasta C:\Users\SXTh3us
     (espaco no caminho quebra alguns programas e jogos).
-    No primeiro uso o painel pergunta se voce quer trocar o nome e colocar senha (da para pular).
+    Na primeira entrada o SXTh3us Tweaks oferece colocar senha e trocar o nome (da para pular).
     Para trocar aqui: edite <Username>, <Name> e <DisplayName> no fim do arquivo.
-  - Na primeira entrada, o painel SXTh3us Tweaks abre sozinho (baixado do repositorio oficial
-    no GitHub). Sem internet ou se o repositorio nao existir, nada acontece.
+  - Na primeira entrada, o SXTh3us Tweaks abre sozinho, na versao mais nova. Para funcionar sem internet,
+    copie tambem o SXTh3us-Tweaks.exe para a raiz do pendrive.
   - Windows Update NAO instala drivers (para nao trocar o driver de video por um antigo).
     Tenha o driver de rede (e Wi-Fi) do seu PC num pendrive caso o Windows nao reconheca a placa.
   - Particionamento manual: nenhum disco e apagado ou formatado automaticamente.
   - TPM 2.0, Secure Boot e requisitos de hardware: verificacao nativa mantida (nenhum bypass).
   - Energia: Alto desempenho. Em Ryzen X3D de 2 CCDs (7900X3D/7950X3D/9900X3D/9950X3D),
-    a aba Saude do painel avisa para voltar ao Equilibrado.
+    volte ao plano Equilibrado nas opcoes de energia do Windows.
   - Teclado: Portugues (Brasil) com layout Estados Unidos-Internacional (sem ABNT/ABNT2).
     Para ABNT2, troque 0416:00020409 por 0416:00010416 nos dois <InputLocale> e no comando de teclado.
 -->
@@ -166,7 +166,7 @@
           <Path>reg.exe add HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers /v HwSchMode /t REG_DWORD /d 2 /f</Path>
         </RunSynchronousCommand>
 
-        <!-- Marca o primeiro uso: o painel oferece trocar nome e senha (com botao Pular) -->
+        <!-- Marca o primeiro uso: o programa da as boas-vindas e oferece colocar senha -->
         <RunSynchronousCommand wcm:action="add">
           <Description>SXTh3us Tweaks: primeiro uso</Description>
           <Order>20</Order>
@@ -259,7 +259,7 @@
     </component>
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <!-- Logon automatico sem senha. Com senha, preencha <Value> aqui e na LocalAccount
-           (ou coloque a senha depois, pelo painel: ele desliga o logon automatico sozinho). -->
+           (ou coloque a senha depois, pelo SXTh3us Tweaks: ele desliga o logon automatico sozinho). -->
       <AutoLogon>
         <Enabled>true</Enabled>
         <LogonCount>9999999</LogonCount>
@@ -294,12 +294,13 @@
           <Order>4</Order>
           <RequiresUserInput>false</RequiresUserInput>
         </SynchronousCommand>
-        <!-- Abre o painel quando a area de trabalho aparecer (em segundo plano, nao trava o logon).
-             Espera o Explorer e a internet; so executa se o arquivo baixado for mesmo o SXTh3us Tweaks.
+        <!-- Abre o SXTh3us Tweaks quando a area de trabalho aparecer (em segundo plano, nao trava o logon).
+             Com o SXTh3us-Tweaks.exe na raiz do pendrive, usa ele e nem precisa de internet. Sem ele, espera a
+             internet por ate 1 hora (da tempo de instalar o driver de rede) e baixa a versao mais nova.
              Se voce fizer um fork, troque o endereco abaixo pelo do seu repositorio. -->
         <SynchronousCommand wcm:action="add">
-          <CommandLine>cmd.exe /c start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "for($i=0; $i -lt 90 -and -not (Get-Process explorer -ErrorAction SilentlyContinue); $i++){Start-Sleep 2}; [Net.ServicePointManager]::SecurityProtocol='Tls12'; $u='https://raw.githubusercontent.com/SXTheus/SXTh3us-Tweaks/main/SXTh3us-Tweaks.ps1'; $s=$null; for($i=0; $i -lt 30; $i++){try{$s=Invoke-RestMethod $u -UseBasicParsing; break}catch{Start-Sleep 6}}; if($s -match 'SXTh3us Tweaks' -and $s -match 'SXLauncher'){Invoke-Expression $s}"</CommandLine>
-          <Description>Abre o painel SXTh3us Tweaks na primeira entrada</Description>
+          <CommandLine>cmd.exe /c start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "while(-not (Get-Process explorer -ea 0)){sleep 2}; $d=$env:LOCALAPPDATA+'\Programs\SXTh3us Tweaks'; $e=$d+'\SXTh3us-Tweaks.exe'; $f=Get-PSDrive -PSProvider FileSystem | foreach {$_.Root+'SXTh3us-Tweaks.exe'} | where {Test-Path $_} | select -First 1; if($f){md $d -Force; copy $f $e; $l=(New-Object -ComObject WScript.Shell).CreateShortcut($env:APPDATA+'\Microsoft\Windows\Start Menu\Programs\SXTh3us Tweaks.lnk'); $l.TargetPath=$e; $l.Save(); explorer $e; exit}; [Net.ServicePointManager]::SecurityProtocol='Tls12'; for($i=0; $i -lt 600; $i++){try{$s=irm https://raw.githubusercontent.com/SXTheus/SXTh3us-Tweaks/main/SXTh3us-Tweaks.ps1 -UseBasicParsing; break}catch{sleep 6}}; if($s -match 'SXLauncher'){iex $s}"</CommandLine>
+          <Description>Abre o SXTh3us Tweaks na primeira entrada</Description>
           <Order>5</Order>
           <RequiresUserInput>false</RequiresUserInput>
         </SynchronousCommand>

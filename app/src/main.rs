@@ -88,6 +88,18 @@ fn open_link(id: String) -> Result<(), String> {
     shell_open(&format!("{}{path}", update::REPO))
 }
 
+/// first = Windows instalado pelo nosso autounattend.xml; auto = entra sem pedir senha.
+#[derive(Serialize)]
+struct Account {
+    first: bool,
+    auto: bool,
+}
+
+#[tauri::command(async)]
+fn account() -> Account {
+    Account { first: reg::read_u32(r"HKLM\SOFTWARE\SXTh3us", "FirstRun") == Some(1), auto: worker::auto_logon() }
+}
+
 #[tauri::command]
 fn version() -> &'static str {
     update::current()
@@ -132,6 +144,8 @@ fn open_settings(id: String) -> Result<(), String> {
         "update" => "ms-settings:windowsupdate",
         "startup" => "ms-settings:startupapps",
         "colors" => "ms-settings:colors",
+        "password" => "ms-settings:signinoptions",
+        "account" => "shell:::{60632754-c523-4b62-b45c-4172da012619}",
         _ => return Err("tela desconhecida".into()),
     };
     shell_open(uri)
@@ -300,7 +314,7 @@ fn main() {
     }
     update::cleanup();
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, open_page, open_link, version, update_check, update_install, run, reboot])
+        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, open_page, open_link, account, version, update_check, update_install, run, reboot])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir a janela");
 }

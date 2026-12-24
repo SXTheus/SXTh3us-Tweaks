@@ -14,6 +14,12 @@ Deixa o **Windows 11** leve, rápido e do seu jeito, e guarda o que mudou para v
 
 **[Baixar SXTh3us-Tweaks.exe](https://github.com/SXTheus/SXTh3us-Tweaks/releases/latest/download/SXTh3us-Tweaks.exe)** e abrir. Precisa do Windows 11 de 64 bits.
 
+Ou pelo PowerShell, sem precisar de administrador. O comando confere a assinatura, cria o atalho no menu Iniciar e abre:
+
+```powershell
+irm https://raw.githubusercontent.com/SXTheus/SXTh3us-Tweaks/main/SXTh3us-Tweaks.ps1 | iex
+```
+
 Baixe só por esta página. O programa não tem assinatura paga, então o Windows pode mostrar **"O Windows protegeu o computador"** na primeira vez. Para conferir o arquivo antes de abrir, compare o SHA-256 com o que a página da versão mostra:
 
 ```powershell
@@ -41,7 +47,7 @@ O que não se aplica ao seu PC fica de fora, e o que seria ruim nele fica bloque
 - **Limpeza:** mostra quanto cada item ocupa antes de apagar.
 - **Saúde do PC:** procura problemas e só corrige quando você clica.
 - **Aparência:** tema, cor e papéis de parede desenhados na hora.
-- **Ferramentas:** DNS mais rápido, reparo do Windows, ponto de restauração e outras.
+- **Ferramentas:** DNS mais rápido, reparo do Windows, ponto de restauração, senha e nome da conta.
 
 ![Tela de ajustes](docs/ajustes.png)
 
@@ -65,10 +71,11 @@ Para remover o app, desfaça o que quiser no Histórico e apague o `.exe`, a pas
 
 ## Instalação do Windows sem perguntas
 
-O arquivo [`autounattend.xml`](autounattend/autounattend.xml) instala o Windows 11 em pt-BR já sem apps de fábrica e com telemetria mínima.
+O arquivo [`autounattend.xml`](autounattend/autounattend.xml) instala o Windows 11 em pt-BR já sem apps de fábrica e com telemetria mínima. No primeiro acesso, o SXTh3us Tweaks abre sozinho na versão mais nova, para você escolher o nível, instalar os programas e colocar uma senha.
 
 1. Crie o pendrive com a [Ferramenta de Criação de Mídia](https://www.microsoft.com/pt-br/software-download/windows11).
 2. Copie o `autounattend.xml` para a **raiz** do pendrive. No Rufus, desmarque as opções de personalização do Windows.
+3. Se quiser, copie também o `SXTh3us-Tweaks.exe` para a raiz: ele abre mesmo sem internet, e é uma boa se o Windows não reconhecer a sua placa de rede. Sem ele, o programa é baixado assim que a internet funcionar, em até uma hora.
 
 | Ponto | Como está |
 |---|---|
@@ -79,11 +86,6 @@ O arquivo [`autounattend.xml`](autounattend/autounattend.xml) instala o Windows 
 | Teclado | Português com layout Estados Unidos-Internacional. Para ABNT2, troque `0416:00020409` por `0416:00010416` |
 | Drivers | O Windows Update não instala drivers. Tenha o de rede num pendrive |
 
-No primeiro acesso ele abre a versão 1, em PowerShell, que continua disponível:
-
-```powershell
-irm https://raw.githubusercontent.com/SXTheus/SXTh3us-Tweaks/main/SXTh3us-Tweaks.ps1 | iex
-```
 
 ## Compilar
 
@@ -102,5 +104,7 @@ cargo build --release
 ## Licença
 
 Criado por **SXTh3us**, sob a licença [MIT](LICENSE). Use por sua conta e risco.
+
+A versão 1, em PowerShell, continua na [página dela](https://github.com/SXTheus/SXTh3us-Tweaks/releases/tag/v1.0). Se você aplicou ajustes por ela, desfaça por ela.
 
 Projeto independente, sem ligação com a Microsoft nem com os donos dos programas citados. Nomes e marcas pertencem aos seus donos e aparecem só para identificar os produtos.

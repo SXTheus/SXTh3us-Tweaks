@@ -232,6 +232,12 @@ mod tests {
     }
 
     #[test]
+    fn launcher_uses_the_same_key() {
+        assert!(!KEY.trim().is_empty());
+        assert!(include_str!("../../SXTh3us-Tweaks.ps1").contains(&format!("$key = '{}'", KEY.trim())));
+    }
+
+    #[test]
     fn versions() {
         assert!(newer("2.0.0", "2.0.0-dev.3") && newer("2.0.1", "2.0.0") && newer("2.10.0", "2.9.9"));
         assert!(!newer("2.0.0", "2.0.0") && !newer("1.9.0", "2.0.0") && !newer("2.0.0-dev.4", "2.0.0") && !newer("x", "2.0.0") && !newer("3.0", "2.0.0"));

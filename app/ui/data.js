@@ -129,6 +129,7 @@ const TOOLS = {
   update: { t: ['Windows Update', 'Windows Update'], d: ['Abre a tela de atualizações do Windows.', 'Opens the Windows updates screen.'], b: ['Abrir', 'Open'] },
 };
 const EXTRA_NAMES = {
+  AutoLogonOff: ['Pedir senha ao entrar', 'Ask for password at sign-in'],
   restore: ['Ponto de restauração', 'Restore point'],
   RestorePoint: ['Ponto de restauração', 'Restore point'],
   RepairImage: ['Reparo da imagem do Windows', 'Windows image repair'],
@@ -263,6 +264,14 @@ const TX = {
   upRun: ['Atualizando para a versão {0}', 'Updating to version {0}'], upRunHint: ['O app fecha e abre sozinho na versão nova.', 'The app closes and reopens by itself on the new version.'], upBad: ['Não deu para atualizar', 'Could not update'], upBadHint: ['Você continua na versão atual. Se preferir, baixe pelo GitHub.', 'You are still on the current version. You can also download it from GitHub.'], upPage: ['Baixar pelo GitHub', 'Download from GitHub'],
   infoTitle: ['Informações', 'Information'],
   license: ['Licença', 'License'], licenseHint: ['MIT, gratuito e de código aberto.', 'MIT, free and open source.'], read: ['Ler', 'Read'],
+  wTitle: ['O Windows está pronto', 'Windows is ready'],
+  wText: ['Escolha um nível aqui embaixo e instale seus programas em Aplicativos. Sua conta ainda está sem senha.', 'Choose a level below and install your programs in Apps. Your account still has no password.'],
+  wText2: ['Escolha um nível aqui embaixo e instale seus programas em Aplicativos.', 'Choose a level below and install your programs in Apps.'],
+  pwTitle: ['Senha do Windows', 'Windows password'], pwSet: ['Colocar senha', 'Set a password'],
+  pwAuto: ['Este PC entra direto, sem pedir senha.', 'This PC signs in directly, without asking for a password.'], pwHint: ['Abre a tela do Windows onde você cria ou troca a senha.', 'Opens the Windows screen where you create or change the password.'],
+  pwAsk: ['O PC para de entrar sozinho, e em seguida abre a tela do Windows onde você cria a senha. O app nunca vê o que você digita.', 'The PC stops signing in by itself, and then the Windows screen where you create the password opens. The app never sees what you type.'],
+  nameTitle: ['Nome da conta', 'Account name'], nameHint: ['Abre a tela do Windows onde você muda o nome que aparece ao entrar.', 'Opens the Windows screen where you change the name shown at sign-in.'],
+  runPw: ['Preparando', 'Preparing'], hide: ['Dispensar', 'Dismiss'],
   privacy: ['Privacidade', 'Privacy'], indep: ['Projeto independente', 'Independent project'], indepHint: ['Sem ligação com a Microsoft nem com os donos dos programas citados.', 'Not affiliated with Microsoft or the owners of the programs mentioned.'],
   privacyHint: ['Não coleta dados e não tem conta. Só usa a internet para verificar atualizações, instalar programas, reparar o Windows e testar o DNS.', 'Collects no data and has no account. It only uses the internet to check for updates, install programs, repair Windows and test DNS.'],
 };

@@ -22,7 +22,7 @@ const S = {
   sizes: null, clean: null, health: null, dns: null, look: null,
   color: '#2468ff', colorBar: false, colorTitle: false, wall: 'Rings',
   reboot: false, winAccent: null,
-  version: '', up: { st: 'idle' }, upLater: false,
+  version: '', up: { st: 'idle' }, upLater: false, account: null,
 };
 const data = { tweaks: {}, apps: [], remove: [], clean: [] };
 
@@ -156,7 +156,10 @@ pages.home = () => {
     icon(x.icon, 'i glyph'),
     el('strong', { textContent: l(x.name) }), el('span', { className: 'who', textContent: l(x.who) }), el('span', { className: 'what', textContent: l(x.what) }),
     id === 'balanced' ? el('span', { className: 'pick', textContent: t('pick') }) : null));
+  const a = S.account;
   return [
+    a?.first && !prefs.welcomed ? el('div', { className: 'news', role: 'status' }, el('div', {}, el('b', { textContent: t('wTitle') }), p(t(a.auto ? 'wText' : 'wText2'))),
+      btn(t('hide'), () => { prefs.welcomed = true; savePrefs(); render(); }, 'btn', { id: 'w_hide' }), a.auto ? btn(t('pwSet'), setPassword, 'btn main', { id: 'w_pw' }) : null) : null,
     el('h1', { textContent: t('homeTitle') }),
     el('dl', { className: 'specs' }, rows.map(([k, v]) => el('div', {}, el('dt', { textContent: t(k) }), el('dd', { textContent: v || t('unknown') })))),
     el('fieldset', {}, el('legend', { textContent: t('focus') }), el('div', { className: 'cards' }, cards)),
@@ -356,9 +359,21 @@ pages.tools = () => {
       card('repair', () => runOp('tool', TOOLS.repair.ids, 'runTool')),
       card('point', () => runOp('tool', TOOLS.point.ids, 'runTool')),
       card('explorer', () => guard(invoke('explorer'))),
-      card('update', () => guard(invoke('open_settings', { id: 'update' }))))),
+      card('update', () => guard(invoke('open_settings', { id: 'update' }))),
+      opt(t('pwTitle'), t(S.account?.auto ? 'pwAuto' : 'pwHint'), btn(t(S.account?.auto ? 'pwSet' : 'open'), setPassword, 'btn', { id: 'pw' })),
+      opt(t('nameTitle'), t('nameHint'), btn(t('open'), () => guard(invoke('open_settings', { id: 'account' })), 'btn', { id: 'acc' })))),
   ];
 };
+/// A senha e criada na tela do proprio Windows. Aqui so desliga a entrada automatica, que daria erro com senha.
+function setPassword() {
+  const open = () => guard(invoke('open_settings', { id: 'password' }));
+  if (!S.account?.auto) return open();
+  ask(t('pwTitle'), t('pwAsk'), [], t('pwSet'), async () => {
+    await runOp('tool', ['AutoLogonOff'], 'runPw');
+    await load.account(true);
+    if (!S.account.auto) { closeDialog(); open(); }
+  });
+}
 async function testDns() {
   S.dns = 'busy'; render();
   S.dns = (await guard(invoke('dns_test'), true)) ?? null;
@@ -607,6 +622,7 @@ function loader(key, cmd, after) {
   };
 }
 const load = {
+  account: loader('account', 'account'),
   status: loader('status', 'status'),
   installed: loader('installed', 'installed'),
   removable: loader('removable', 'removable'),
@@ -671,6 +687,7 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { i
     await win.show();
   }
   invoke('version').then((v) => { S.version = v; if (!busy) render(); });
+  load.account();
   if (prefs.check) checkUpdate(true);
   const [hw] = await Promise.allSettled([invoke('hardware'), load.status(), load.look()]);
   S.hw = hw.status === 'fulfilled' ? hw.value : { disk: 'unknown', ram_gb: 0 };
