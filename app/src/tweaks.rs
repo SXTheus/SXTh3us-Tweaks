@@ -195,11 +195,13 @@ impl Engine {
     }
 
     /// Ajustes que sabemos devolver ao padrao do Windows mesmo quando nao foi este app que ligou.
-    /// Ficam de fora os que dependem do aparelho (HAGS, USB, Wi-Fi): neles nao ha um padrao unico.
+    /// Ficam de fora os que dependem do aparelho (HAGS, USB, Wi-Fi) e os de limpeza e aparencia.
     pub fn can_reset(&self, id: &str) -> bool {
         match id {
-            "SysMain" | "MemCompression" | "PowerThrottling" | "SearchIndexOff" | "ErrorReporting" | "BackgroundApps" | "VisualFx" | "Pagefile" => true,
+            "MouseAccel" | "NotificationsOff" | "SysMain" | "MemCompression" | "PowerThrottling" | "SearchIndexOff" | "ErrorReporting" | "BackgroundApps" | "VisualFx" | "Pagefile" => true,
             "NicPower" => nic_options().iter().any(|o| !o.default.is_empty() && o.default != "0"),
+            // com outro plano ativo, foi a pessoa que mudou as opcoes dele: nao da para saber como eram
+            "PowerPlan" => sys::active_scheme().is_ok_and(|g| g == sys::HIGH_PERFORMANCE),
             _ => false,
         }
     }
@@ -211,6 +213,17 @@ impl Engine {
             return Err("este ajuste nao tem um padrao unico para voltar".into());
         }
         match id {
+            "PowerPlan" => {
+                j.add(Undo::Scheme { guid: sys::guid_text(&sys::HIGH_PERFORMANCE) })?;
+                sys::set_scheme(&sys::BALANCED)?;
+            }
+            "MouseAccel" => {
+                let p = self.path(r"HKCU\Control Panel\Mouse");
+                for (n, v) in [("MouseSpeed", "1"), ("MouseThreshold1", "6"), ("MouseThreshold2", "10")] {
+                    reg::set(j, &p, n, &reg::text(v))?;
+                }
+                sys::mouse_params(6, 10, 1);
+            }
             "SysMain" => {
                 for n in ["EnablePrefetcher", "EnableSuperfetch"] {
                     reg::set(j, PREFETCH, n, &reg::dword(3))?;
@@ -522,25 +535,31 @@ mod tests {
     fn every_ui_item_exists() {
         let e = Engine::new(sys::current_sid().unwrap());
         let js = include_str!("../ui/data.js");
-        let common = js.split("const COMMON = [").nth(1).unwrap().split("];").next().unwrap();
         let lists = js.lines().filter_map(|l| l.split_once("items: [")).map(|x| x.1.split(']').next().unwrap());
-        let ids: Vec<&str> = lists.chain([common]).flat_map(|l| l.split('\'').skip(1).step_by(2)).collect();
+        let ids: Vec<&str> = lists.flat_map(|l| l.split('\'').skip(1).step_by(2)).collect();
         assert!(ids.len() > 40);
         for id in ids {
             assert!(e.def(id).is_some(), "sem definicao: {id}");
         }
     }
 
-    /// Trocar de perfil desliga o que e so dos outros: cada um precisa ter como voltar.
+    /// Descer de nivel desliga os ajustes de desempenho dos niveis acima, mesmo os que nao fomos nos que ligamos.
     #[test]
     fn profile_items_can_be_turned_off() {
         let e = Engine::new(sys::current_sid().unwrap());
         let js = include_str!("../ui/data.js");
-        let part = js.split("const PROFILES = {").nth(1).unwrap().split("const COMMON").next().unwrap();
+        let part = js.split("const PROFILES = {").nth(1).unwrap().split("const CATEGORIES").next().unwrap();
         let lists: Vec<Vec<&str>> = part.lines().filter_map(|l| l.split_once("items: [")).map(|x| x.1.split('\'').skip(1).step_by(2).collect()).collect();
         assert_eq!(lists.len(), 3);
-        for id in lists.iter().flatten().filter(|i| !lists.iter().all(|l| l.contains(i))) {
-            assert!(e.can_reset(id) || ["Hags", "UsbHidPower", "WifiPower", "NicPower", "OptimizeDrive"].contains(id), "sem volta: {id}");
+        let mut seen = std::collections::HashSet::new();
+        assert!(lists.iter().flatten().all(|i| seen.insert(*i)), "ajuste em dois niveis");
+        // dependem do aparelho, ou sao limpeza e aparencia: so desligam se foi este app que ligou
+        let kept = [
+            "Hags", "UsbHidPower", "WifiPower", "NicPower", "PowerPlan", "GameBarOff", "StickyKeys", "WindowsUx", "EndTask", "AiOff", "Widgets",
+            "WebSearchOff", "EdgeLite", "BraveLite", "Privacy", "StartClean", "StartNoRecommended", "TaskbarClean", "QuickAccessClean",
+        ];
+        for id in lists[1..].iter().flatten() {
+            assert!(e.can_reset(id) || kept.contains(id), "sem volta: {id}");
         }
     }
 

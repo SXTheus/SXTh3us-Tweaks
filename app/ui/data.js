@@ -25,34 +25,30 @@ const PAGES = {
   settings: ['Configurações', 'Settings'],
 };
 
+// tres niveis: cada um inclui tudo dos anteriores, e aqui fica so o que ele acrescenta
 const PROFILES = {
-  light: {
-    name: ['Leveza', 'Light'],
-    icon: '<path d="M20 4c-6-1-13 2-14 9l-1 5 5-1c7-1 11-7 10-13z"/><path d="M3 21 14 10"/>',
-    who: ['Ideal com até 8 GB de RAM', 'Best with up to 8 GB of RAM'],
-    what: ['Menos coisa rodando e um Windows mais simples, para o PC respirar.', 'Fewer things running and a simpler Windows, so your PC can breathe.'],
-    items: ['VisualFx', 'BackgroundApps', 'SearchIndexOff', 'ErrorReporting', 'PowerPlan', 'ForegroundBoost', 'Pagefile', 'OptimizeDrive'],
+  safe: {
+    name: ['Seguro', 'Safe'],
+    icon: '<path d="M12 3 5 6v5.500c0 4.300 2.900 7.800 7 9.500 4.100-1.700 7-5.200 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>',
+    who: ['Para mexer o mínimo', 'For the lightest touch'],
+    what: ['Tira telemetria e anúncios e dá prioridade ao jogo. Nada do que você usa muda.', 'Removes telemetry and ads and gives games priority. Nothing you use changes.'],
+    items: ['GameMode', 'WindowedGames', 'ForegroundBoost', 'Ads', 'DeliveryOpt', 'Telemetry', 'TelemetryTasks', 'SvcTelemetry', 'EdgeTelemetry', 'ChromeTelemetry', 'BraveTelemetry', 'FirefoxTelemetry', 'OfficeTelemetry', 'DevTelemetry', 'NvidiaTelemetry'],
   },
   balanced: {
-    name: ['Equilíbrio', 'Balance'],
+    name: ['Equilibrado', 'Balanced'],
     icon: ICONS.tweaks,
-    who: ['Ideal com 16 GB de RAM', 'Best with 16 GB of RAM'],
-    what: ['Só o que faz diferença, sem mudar o visual do Windows.', 'Only what makes a difference, without changing how Windows looks.'],
-    items: ['PowerPlan', 'Hags', 'ForegroundBoost', 'Pagefile', 'UsbHidPower'],
+    who: ['Para jogar com conforto', 'For comfortable gaming'],
+    what: ['O máximo de desempenho em jogos, sem mexer na aparência do Windows.', 'Top gaming performance without touching how Windows looks.'],
+    items: ['PowerPlan', 'PowerThrottling', 'Hags', 'Pagefile', 'SysMain', 'MemCompression', 'BackgroundApps', 'ErrorReporting', 'UsbHidPower', 'NicPower', 'WifiPower', 'GameBarOff', 'MouseAccel', 'StickyKeys', 'WindowsUx', 'EndTask', 'AiOff', 'Widgets', 'WebSearchOff', 'EdgeLite', 'BraveLite'],
   },
-  power: {
-    name: ['Potência', 'Power'],
+  ultra: {
+    name: ['Ultra', 'Ultra'],
     icon: '<path d="M13 2 4 14h7l-1 8 10-12h-7z"/>',
-    who: ['Ideal com 32 GB de RAM ou mais', 'Best with 32 GB of RAM or more'],
-    what: ['Resposta rápida, para quem tem memória de sobra.', 'Fast response, for PCs with memory to spare.'],
-    items: ['SysMain', 'MemCompression', 'PowerPlan', 'PowerThrottling', 'Hags', 'ForegroundBoost', 'UsbHidPower', 'NicPower', 'WifiPower'],
+    who: ['Para tirar tudo do PC', 'For squeezing out everything'],
+    what: ['Tudo do Equilibrado, e ainda desliga animações, notificações e a indexação da pesquisa.', 'Everything in Balanced, and also turns off animations, notifications and search indexing.'],
+    items: ['VisualFx', 'SearchIndexOff', 'NotificationsOff', 'Privacy', 'StartClean', 'StartNoRecommended', 'TaskbarClean', 'QuickAccessClean'],
   },
 };
-// entra em todos os perfis
-const COMMON = [
-  'GameMode', 'GameBarOff', 'WindowedGames', 'MouseAccel', 'StickyKeys', 'Ads', 'AiOff', 'Widgets', 'WebSearchOff', 'StartClean', 'EndTask', 'WindowsUx', 'DeliveryOpt', 'EdgeLite', 'BraveLite',
-  'Telemetry', 'TelemetryTasks', 'SvcTelemetry', 'EdgeTelemetry', 'ChromeTelemetry', 'BraveTelemetry', 'FirefoxTelemetry', 'OfficeTelemetry', 'DevTelemetry', 'NvidiaTelemetry',
-];
 
 const CATEGORIES = [
   { id: 'perf', name: ['Desempenho', 'Performance'], items: ['PowerPlan', 'ForegroundBoost', 'PowerThrottling', 'Hags', 'Pagefile', 'SysMain', 'MemCompression', 'OptimizeDrive', 'BackgroundApps', 'SearchIndexOff', 'VisualFx', 'ErrorReporting', 'EdgeLite', 'BraveLite'] },
@@ -66,7 +62,7 @@ const CATEGORIES = [
 
 // so entra se o PC atender
 const NEEDS = {
-  MemCompression: { ok: (h) => h.ram_gb >= 32, why: ['Bloqueado neste PC: com menos de 32 GB de RAM, piora.', 'Blocked on this PC: with less than 32 GB of RAM it makes things worse.'] },
+  MemCompression: { ok: (h) => h.ram_gb >= 16, why: ['Bloqueado neste PC: com menos de 16 GB de RAM, trava mais.', 'Blocked on this PC: with less than 16 GB of RAM it stutters more.'] },
   SysMain: { ok: (h) => h.disk === 'nvme' || h.disk === 'ssd', why: ['Bloqueado neste PC: sem SSD, os programas abririam mais devagar.', 'Blocked on this PC: without an SSD, programs would open slower.'] },
 };
 
@@ -156,8 +152,8 @@ const TX = {
 
   homeTitle: ['Que PC é o seu?', 'What PC do you have?'],
   cpu: ['Processador', 'Processor'], gpu: ['Placa de vídeo', 'Graphics card'], ram: ['Memória', 'Memory'], disk: ['Disco do Windows', 'Windows drive'],
-  focus: ['Escolha o foco', 'Choose a focus'],
-  pick: ['Recomendado para este PC', 'Recommended for this PC'],
+  focus: ['Escolha o nível', 'Choose a level'],
+  pick: ['Recomendado', 'Recommended'],
   now: ['Agora', 'Right now'],
   homeOn: ['{0} ajustes já estão ativos neste PC.', '{0} tweaks are already active on this PC.'],
   homeTodo: ['O perfil {0} ainda muda {1}.', 'The {0} profile still changes {1}.'],
@@ -178,8 +174,8 @@ const TX = {
   risk1: ['Risco baixo', 'Low risk'], risk2: ['Risco médio', 'Medium risk'], risk3: ['Risco alto', 'High risk'],
   reboot: ['Precisa reiniciar', 'Needs a restart'],
   naWhy: ['O programa ou a peça que este ajuste muda não existe neste PC.', 'The program or part this tweak changes does not exist on this PC.'],
-  before: ['Já estava assim antes, e o padrão depende do seu aparelho. Por isso o app não desliga.', 'It was already like this, and the default depends on your device. So the app does not turn it off.'],
-  canUndo: ['Desmarque para voltar ao que era antes.', 'Uncheck to go back to how it was.'], canReset: ['Desmarque para voltar ao padrão do Windows.', 'Uncheck to go back to the Windows default.'], ofOther: ['É do perfil {0}', 'Belongs to the {0} profile'], offOf: ['Desligado: {0}', 'Turned off: {0}'], homeOff: ['{0} ligadas são de outros perfis e vão desligar.', '{0} belong to other profiles and will turn off.'], homeOff1: ['{0} ligada é de outro perfil e vai desligar.', '{0} belongs to another profile and will turn off.'],
+  before: ['Já estava assim antes do app, então ele deixa como está.', 'It was already like this before the app, so it is left alone.'],
+  canUndo: ['Desmarque para voltar ao que era antes.', 'Uncheck to go back to how it was.'], canReset: ['Desmarque para voltar ao padrão do Windows.', 'Uncheck to go back to the Windows default.'], ofOther: ['É do perfil {0}', 'Belongs to the {0} profile'], offOf: ['Desligado: {0}', 'Turned off: {0}'], homeOff: ['{0} ajustes ligados não são deste perfil e vão desligar.', '{0} active tweaks are not in this profile and will turn off.'], homeOff1: ['{0} ajuste ligado não é deste perfil e vai desligar.', '{0} active tweak is not in this profile and will turn off.'],
 
   sumChange1: ['mudança', 'change'], sumChangeN: ['mudanças', 'changes'],
   sumReboot1: ['{0} pede reinício', '{0} needs a restart'], sumRebootN: ['{0} pedem reinício', '{0} need a restart'],

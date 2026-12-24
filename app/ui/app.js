@@ -14,7 +14,7 @@ if (prefs.accent === '#7aa5ff') prefs.accent = DEFAULTS.accent; // o azul antigo
 const S = {
   lang: localStorage.lang === 'en' ? 1 : 0,
   page: PAGES[prefs.start === 'last' ? prefs.last : 'home'] ? (prefs.start === 'last' ? prefs.last : 'home') : 'home',
-  profile: PROFILES[prefs.profile] ? prefs.profile : 'balanced', picked: Boolean(PROFILES[prefs.profile]),
+  profile: PROFILES[prefs.profile] ? prefs.profile : 'balanced',
   keep: new Set(prefs.keep ?? []), turnedOff: new Set(),
   hw: null, status: null, wanted: new Set(), ran: new Set(), open: new Set(),
   filter: 'profile', q: '',
@@ -74,7 +74,8 @@ function fit() { document.body.classList.toggle('narrow', innerWidth / (prefs.sc
 function setPref(key, value) { prefs[key] = value; savePrefs(); applyPrefs(); render(); }
 
 // ---------------------------------------------------------------- ajustes: o que esta ligado e o que falta
-const profileSet = (id) => [...PROFILES[id].items, ...COMMON];
+const LEVELS = Object.keys(PROFILES);
+const profileSet = (id) => LEVELS.slice(0, LEVELS.indexOf(id) + 1).flatMap((x) => PROFILES[x].items);
 const blocked = (id) => Boolean(NEEDS[id] && S.hw && !NEEDS[id].ok(S.hw));
 const undoTime = (id) => S.status?.undo.find((u) => u[0] === id)?.[1];
 
@@ -93,7 +94,7 @@ function stateOf(id) {
 const isOn = (s) => s === 'on' || s === 'wait';
 const usable = (s) => s !== 'na' && s !== 'blocked' && s !== 'offwait';
 const canOff = (id) => Boolean(undoTime(id) || S.status?.reset.includes(id));
-// perfis que tem o item, quando o escolhido nao tem
+// perfil mais alto que tem o item, quando o escolhido nao tem
 const othersOf = (id) => (profileSet(S.profile).includes(id) ? [] : Object.values(PROFILES).filter((x) => x.items.includes(id)));
 
 /// Marcar a mao um item de outro perfil vale mais que o perfil, ate a pessoa escolher um perfil de novo.
@@ -105,7 +106,6 @@ function setWanted(id, on) {
 }
 function pickProfile(id) {
   S.profile = prefs.profile = id;
-  S.picked = true;
   S.keep.clear();
   prefs.keep = [];
   savePrefs();
@@ -154,7 +154,7 @@ pages.home = () => {
     el('input', { type: 'radio', name: 'profile', id: `p_${id}`, checked: id === S.profile, onchange: () => pickProfile(id) }),
     icon(x.icon, 'i glyph'),
     el('strong', { textContent: l(x.name) }), el('span', { className: 'who', textContent: l(x.who) }), el('span', { className: 'what', textContent: l(x.what) }),
-    h?.recommended === id ? el('span', { className: 'pick', textContent: t('pick') }) : null));
+    id === 'balanced' ? el('span', { className: 'pick', textContent: t('pick') }) : null));
   return [
     el('h1', { textContent: t('homeTitle') }),
     el('dl', { className: 'specs' }, rows.map(([k, v]) => el('div', {}, el('dt', { textContent: t(k) }), el('dd', { textContent: v || t('unknown') })))),
@@ -615,7 +615,6 @@ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { i
   }
   const [hw] = await Promise.allSettled([invoke('hardware'), load.status(), load.look()]);
   S.hw = hw.status === 'fulfilled' ? hw.value : { disk: 'unknown', ram_gb: 0 };
-  if (!S.picked && S.hw.recommended) S.profile = S.hw.recommended;
   resetWanted();
   applyPrefs();
   render();

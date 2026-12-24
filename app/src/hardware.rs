@@ -25,51 +25,26 @@ pub enum Disk {
     Unknown,
 }
 
-#[derive(Serialize, Debug, PartialEq, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-pub enum Profile {
-    Light,
-    Balanced,
-    Power,
-}
-
 #[derive(Serialize)]
 pub struct Hardware {
     cpu: String,
-    threads: usize,
     gpu: String,
     vram_gb: u32,
     ram_gb: u32,
     disk: Disk,
     laptop: bool,
-    recommended: Profile,
 }
 
 pub fn read() -> Hardware {
-    let threads = std::thread::available_parallelism().map_or(0, |n| n.get());
     let (gpu, vram_gb) = gpu();
     let ram_gb = ram_gb();
     Hardware {
         cpu: cpu(),
-        threads,
         gpu,
         vram_gb,
         ram_gb,
         disk: disk(),
         laptop: has_battery(),
-        recommended: recommend(ram_gb, vram_gb, threads),
-    }
-}
-
-/// Valor 0 = nao deu para ler; nesse caso o item nao puxa a recomendacao para baixo.
-fn recommend(ram_gb: u32, vram_gb: u32, threads: usize) -> Profile {
-    let weak = (1..=8).contains(&ram_gb) || (1..=2).contains(&vram_gb) || (1..=4).contains(&threads);
-    if weak {
-        Profile::Light
-    } else if ram_gb >= 32 && vram_gb >= 8 && threads >= 12 {
-        Profile::Power
-    } else {
-        Profile::Balanced
     }
 }
 
@@ -190,16 +165,6 @@ pub fn has_battery() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn recommends_by_tier() {
-        assert_eq!(recommend(8, 8, 12), Profile::Light);
-        assert_eq!(recommend(16, 1, 12), Profile::Light);
-        assert_eq!(recommend(16, 8, 16), Profile::Balanced);
-        assert_eq!(recommend(32, 6, 16), Profile::Balanced);
-        assert_eq!(recommend(32, 12, 16), Profile::Power);
-        assert_eq!(recommend(0, 0, 0), Profile::Balanced);
-    }
 
     #[test]
     fn cleans_cpu_names() {

@@ -294,6 +294,7 @@ impl Tasks {
 // ------------------------------------------------------------ energia
 
 pub const HIGH_PERFORMANCE: GUID = GUID::from_u128(0x8c5e7fda_e8bf_4a96_9a85_a6e23a8c635c);
+pub const BALANCED: GUID = GUID::from_u128(0x381b4222_f694_41f0_9685_ff5bb260df2e);
 pub type Setting = (GUID, GUID);
 const fn s(sub: u128, set: u128) -> Setting {
     (GUID::from_u128(sub), GUID::from_u128(set))
