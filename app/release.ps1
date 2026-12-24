@@ -22,7 +22,7 @@ if ($NewKey) {
     if (Test-Path $keyFile) { throw "Já existe uma chave em $keyFile. Trocar a chave corta a atualização de quem já instalou." }
     $p = [Security.Cryptography.CngKeyCreationParameters]::new()
     $p.ExportPolicy = 'AllowPlaintextExport'
-    $key = [Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, $null, $p)
+    $key = [Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, [NullString]::Value, $p)   # sem nome: a chave não fica registrada no Windows
     New-Item -ItemType Directory -Force $KeyDir | Out-Null
     Write-Text $keyFile ([Convert]::ToBase64String($key.Export($private)))
     Write-Text $PubFile (ConvertTo-Hex $key.Export($public))
