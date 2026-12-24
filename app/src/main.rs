@@ -35,6 +35,8 @@ struct Status {
     undo: Vec<(String, u64)>,
     /// quando o Windows ligou (ms)
     boot: u64,
+    /// ligados que da para devolver ao padrao do Windows, mesmo sem diario
+    reset: Vec<String>,
 }
 
 #[tauri::command(async)]
@@ -45,8 +47,9 @@ fn hardware() -> hardware::Hardware {
 #[tauri::command(async)]
 fn status() -> Result<Status, String> {
     let e = tweaks::Engine::new(system::current_sid()?);
-    let tweaks = e.ids().map(|i| (i.clone(), e.state(i))).collect();
-    Ok(Status { tweaks, undo: worker::undoable(), boot: now_ms().saturating_sub(system::uptime_ms()) })
+    let tweaks: HashMap<String, tweaks::State> = e.ids().map(|i| (i.clone(), e.state(i))).collect();
+    let reset = tweaks.iter().filter(|(i, s)| **s == tweaks::State::On && e.can_reset(i)).map(|(i, _)| i.clone()).collect();
+    Ok(Status { tweaks, reset, undo: worker::undoable(), boot: now_ms().saturating_sub(system::uptime_ms()) })
 }
 
 #[tauri::command(async)]

@@ -22,8 +22,11 @@ const Color = {
     }
     return to;
   },
-  // preto ou branco, o que contrastar mais
-  over: (c) => (Color.contrast(c, [13, 20, 36]) >= Color.contrast(c, [255, 255, 255]) ? [13, 20, 36] : [255, 255, 255]),
+  // texto branco quando da para ler (4,5:1); senao o que contrastar mais
+  over(c) {
+    const white = Color.contrast(c, [255, 255, 255]), dark = Color.contrast(c, [13, 20, 36]);
+    return white >= 4.5 || white > dark ? [255, 255, 255] : [13, 20, 36];
+  },
   hsv([r, g, b]) {
     const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
     let h = 0;

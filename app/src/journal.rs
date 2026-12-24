@@ -24,6 +24,7 @@ pub enum Undo {
     Scheme { guid: String },
     Hibernate,
     MemCompression,
+    MemCompressionOff,
     UsbPower { instance: String },
     /// DNS fixo que a placa tinha; vazio = automatico
     Dns { guid: String, servers: String },

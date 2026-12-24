@@ -123,7 +123,8 @@ fn close_journal(j: Journal, file: &Path) {
     }
 }
 
-/// "Ads" liga o ajuste; "-Ads" desfaz. Assim uma revisao so pede administrador uma vez.
+/// "Ads" liga o ajuste; "-Ads" desliga: desfaz o que nos fizemos ou, se nao fomos nos, volta ao
+/// padrao do Windows (no diario fica "offAds", para dar para voltar atras). Assim uma revisao so pede administrador uma vez.
 fn apply(e: &Engine, log: &mut Log, file: &Path, restore: bool, mut ids: Vec<&str>) -> Result<End, String> {
     let back: Vec<&str> = ids.iter().filter_map(|i| i.strip_prefix('-')).collect();
     ids.retain(|i| e.def(i).is_some());
@@ -135,8 +136,29 @@ fn apply(e: &Engine, log: &mut Log, file: &Path, restore: bool, mut ids: Vec<&st
             Err(m) => log.send(failed("restore", m)),
         }
     }
-    let mut end = if back.is_empty() { End::default() } else { undo(e, log, &back)? };
+    let ours = undoable();
+    let (mine, mut others): (Vec<&str>, Vec<&str>) = back.into_iter().partition(|b| ours.iter().any(|o| o.0 == *b));
+    // undo sem ids desfaria tudo
+    let mut end = if mine.is_empty() { End::default() } else { undo(e, log, &mine)? };
     let mut j = open_journal(file)?;
+    others.sort_by_key(|i| *i != "SysMain"); // a compressao de memoria depende dele
+    for id in others {
+        log.send(json!({ "now": id }));
+        if e.state(id) != State::On {
+            log.send(json!({ "id": id, "st": "already" }));
+            continue;
+        }
+        j.id = format!("off{id}");
+        log.send(match e.reset(id, &mut j) {
+            Ok(()) => {
+                let reboot = e.def(id).is_some_and(|d| d.reboot);
+                end.reboot |= reboot;
+                end.explorer |= e.def(id).is_some_and(|d| d.explorer);
+                json!({ "id": id, "st": "off", "reboot": reboot })
+            }
+            Err(m) => failed(id, m),
+        });
+    }
     for id in ids {
         log.send(json!({ "now": id }));
         let line = match e.state(id) {
@@ -183,8 +205,9 @@ fn undo(e: &Engine, log: &mut Log, ids: &[&str]) -> Result<End, String> {
                 keep.push(l);
                 errors.push((l.id.clone(), m));
             }
-            end.reboot |= e.def(&l.id).is_some_and(|d| d.reboot);
-            end.explorer |= e.def(&l.id).is_some_and(|d| d.explorer);
+            let id = l.id.strip_prefix("off").unwrap_or(&l.id);
+            end.reboot |= e.def(id).is_some_and(|d| d.reboot);
+            end.explorer |= e.def(id).is_some_and(|d| d.explorer);
         }
         if keep.len() == lines.len() {
             continue;

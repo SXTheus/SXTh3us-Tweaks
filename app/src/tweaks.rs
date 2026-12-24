@@ -91,7 +91,7 @@ impl Engine {
             "OptimizeDrive" => return State::Unknown,
             "NicPower" => {
                 let list = nic_options();
-                return if list.is_empty() { State::Na } else { yes(list.iter().all(|(_, _, v)| v == "0")) };
+                return if list.is_empty() { State::Na } else { yes(list.iter().all(|o| o.value == "0")) };
             }
             "WifiPower" => return match sys::active_scheme().ok().and_then(|g| sys::power_value(&g, &sys::WIFI_SAVING)) {
                 Some(v) => yes(v == 0),
@@ -165,9 +165,9 @@ impl Engine {
                 sys::run("defrag.exe", &[&system_drive(), "/O"])?;
             }
             "NicPower" => {
-                for (key, name, value) in nic_options() {
-                    if value != "0" {
-                        reg::set(j, &key, &name, &reg::text("0"))?;
+                for o in nic_options() {
+                    if o.value != "0" {
+                        reg::set(j, &o.key, o.name, &reg::text("0"))?;
                     }
                 }
             }
@@ -185,13 +185,77 @@ impl Engine {
             "VisualFx" => {
                 let mask = [0x90, 0x12, 0x03, 0x80, 0x10, 0x00, 0x00, 0x00];
                 reg::set(j, &self.path(DESKTOP), "UserPreferencesMask", &reg::binary(&mask))?;
-                sys::animations_off();
+                sys::animations(false);
                 sys::broadcast("ImmersiveColorSet");
             }
             "DevTelemetry" => sys::broadcast("Environment"),
             _ => {}
         }
         Ok(done)
+    }
+
+    /// Ajustes que sabemos devolver ao padrao do Windows mesmo quando nao foi este app que ligou.
+    /// Ficam de fora os que dependem do aparelho (HAGS, USB, Wi-Fi): neles nao ha um padrao unico.
+    pub fn can_reset(&self, id: &str) -> bool {
+        match id {
+            "SysMain" | "MemCompression" | "PowerThrottling" | "SearchIndexOff" | "ErrorReporting" | "BackgroundApps" | "VisualFx" | "Pagefile" => true,
+            "NicPower" => nic_options().iter().any(|o| !o.default.is_empty() && o.default != "0"),
+            _ => false,
+        }
+    }
+
+    /// Devolve o ajuste ao padrao do Windows, guardando no diario como estava.
+    pub fn reset(&self, id: &str, j: &mut Journal) -> Result<(), String> {
+        const PREFETCH: &str = r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
+        if !self.can_reset(id) {
+            return Err("este ajuste nao tem um padrao unico para voltar".into());
+        }
+        match id {
+            "SysMain" => {
+                for n in ["EnablePrefetcher", "EnableSuperfetch"] {
+                    reg::set(j, PREFETCH, n, &reg::dword(3))?;
+                }
+                sys::enable_service(j, "SysMain", 2, false)?;
+            }
+            "MemCompression" => {
+                j.add(Undo::MemCompressionOff)?;
+                mem_compression(true)?;
+            }
+            "SearchIndexOff" => sys::enable_service(j, "WSearch", 2, true)?,
+            "Pagefile" => {
+                let cur = reg::read_multi(MEMORY, "PagingFiles").unwrap_or_default();
+                reg::set(j, MEMORY, "PagingFiles", &reg::multi(&pagefile_auto(&cur, &system_drive())))?;
+            }
+            "NicPower" => {
+                for o in nic_options().iter().filter(|o| !o.default.is_empty()) {
+                    reg::set(j, &o.key, o.name, &reg::text(&o.default))?;
+                }
+            }
+            "VisualFx" => {
+                for (p, n, v) in &self.defs[id].reg {
+                    let value = match (n.as_str(), v) {
+                        ("VisualFXSetting" | "IconsOnly", _) => reg::dword(0),
+                        (_, Val::Text(_)) => reg::text("1"),
+                        _ => reg::dword(1),
+                    };
+                    reg::set(j, &self.path(p), n, &value)?;
+                }
+                let mask = [0x9E, 0x1E, 0x07, 0x80, 0x12, 0x00, 0x00, 0x00];
+                reg::set(j, &self.path(DESKTOP), "UserPreferencesMask", &reg::binary(&mask))?;
+                sys::animations(true);
+                sys::broadcast("ImmersiveColorSet");
+            }
+            // nos demais o padrao e a politica nao existir
+            _ => {
+                for (p, n, _) in &self.defs[id].reg {
+                    reg::unset(j, &self.path(p), n)?;
+                }
+                if id == "ErrorReporting" {
+                    sys::enable_service(j, "WerSvc", 3, false)?;
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn undo(&self, u: &Undo) -> Result<(), String> {
@@ -204,6 +268,7 @@ impl Engine {
             Undo::Scheme { guid } => sys::restore_scheme(guid),
             Undo::Hibernate => sys::run("powercfg.exe", &["/hibernate", "on"]).map(drop),
             Undo::MemCompression => mem_compression(true),
+            Undo::MemCompressionOff => mem_compression(false),
             Undo::Dns { guid, servers } => crate::dns::restore(guid, servers),
             Undo::Wallpaper { path } => sys::set_wallpaper(path),
             Undo::UsbPower { instance } => sys::powershell(
@@ -330,6 +395,13 @@ fn pagefile_lines(cur: &[String], drive: &str, gb: u32) -> Vec<String> {
     out
 }
 
+/// Tamanho automatico no disco do sistema, sem mexer nos outros discos.
+fn pagefile_auto(cur: &[String], drive: &str) -> Vec<String> {
+    let mut out = pagefile_lines(cur, drive, 0);
+    out[0] = if out.len() == 1 { "?:\\pagefile.sys".into() } else { format!("{drive}\\pagefile.sys 0 0") };
+    out
+}
+
 fn pagefile_ok() -> bool {
     let drive = system_drive().to_lowercase();
     let want = pagefile_target_gb(hardware::ram_gb()) * 1024;
@@ -365,8 +437,15 @@ fn mem_compression(on: bool) -> Result<(), String> {
 
 // ------------------------------------------------------------ rede, USB e jogos
 
-/// (chave, opcao, valor atual) das economias de energia que a placa de cabo realmente oferece.
-fn nic_options() -> Vec<(String, String, String)> {
+struct NicOption {
+    key: String,
+    name: &'static str,
+    value: String,
+    default: String,
+}
+
+/// As economias de energia que a placa de cabo realmente oferece.
+fn nic_options() -> Vec<NicOption> {
     let mut out = vec![];
     for key in sys::net_adapters(14) {
         for name in NIC_KEYS {
@@ -375,8 +454,9 @@ fn nic_options() -> Vec<(String, String, String)> {
             if reg::read_text(&param, "ParamDesc").is_none() || !(valid.is_empty() || valid.iter().any(|v| v == "0")) {
                 continue;
             }
-            let cur = reg::read_text(&key, name).or_else(|| reg::read_text(&param, "default")).unwrap_or_default();
-            out.push((key.clone(), name.to_string(), cur));
+            let default = reg::read_text(&param, "default").unwrap_or_default();
+            let value = reg::read_text(&key, name).unwrap_or_else(|| default.clone());
+            out.push(NicOption { key: key.clone(), name, value, default });
         }
     }
     out
@@ -434,6 +514,8 @@ mod tests {
         let cur = vec!["c:\\pagefile.sys 1 2".to_string(), "D:\\pagefile.sys 0 0".into()];
         assert_eq!(pagefile_lines(&cur, "C:", 16), ["C:\\pagefile.sys 16384 24576", "D:\\pagefile.sys 0 0"]);
         assert_eq!(pagefile_lines(&["?:\\pagefile.sys".into()], "C:", 32), ["C:\\pagefile.sys 32768 49152"]);
+        assert_eq!(pagefile_auto(&cur, "C:"), ["C:\\pagefile.sys 0 0", "D:\\pagefile.sys 0 0"]);
+        assert_eq!(pagefile_auto(&cur[..1], "C:"), ["?:\\pagefile.sys"]);
     }
 
     #[test]
@@ -446,6 +528,19 @@ mod tests {
         assert!(ids.len() > 40);
         for id in ids {
             assert!(e.def(id).is_some(), "sem definicao: {id}");
+        }
+    }
+
+    /// Trocar de perfil desliga o que e so dos outros: cada um precisa ter como voltar.
+    #[test]
+    fn profile_items_can_be_turned_off() {
+        let e = Engine::new(sys::current_sid().unwrap());
+        let js = include_str!("../ui/data.js");
+        let part = js.split("const PROFILES = {").nth(1).unwrap().split("const COMMON").next().unwrap();
+        let lists: Vec<Vec<&str>> = part.lines().filter_map(|l| l.split_once("items: [")).map(|x| x.1.split('\'').skip(1).step_by(2).collect()).collect();
+        assert_eq!(lists.len(), 3);
+        for id in lists.iter().flatten().filter(|i| !lists.iter().all(|l| l.contains(i))) {
+            assert!(e.can_reset(id) || ["Hags", "UsbHidPower", "WifiPower", "NicPower", "OptimizeDrive"].contains(id), "sem volta: {id}");
         }
     }
 

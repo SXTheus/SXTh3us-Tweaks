@@ -6,19 +6,21 @@ const win = window.__TAURI__.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- estado
-const DEFAULTS = { theme: 'dark', accent: '#7aa5ff', winColor: false, density: 'cozy', scale: 100, motion: 'system', start: 'home', last: 'home' };
+const DEFAULTS = { theme: 'dark', accent: '#2468ff', winColor: false, density: 'cozy', scale: 100, motion: 'system', start: 'home', last: 'home' };
 const prefs = { ...DEFAULTS };
 try { Object.assign(prefs, JSON.parse(localStorage.prefs ?? '{}')); } catch { /* preferencias danificadas: usa o padrao */ }
+if (prefs.accent === '#7aa5ff') prefs.accent = DEFAULTS.accent; // o azul antigo, mais fraco
 
 const S = {
   lang: localStorage.lang === 'en' ? 1 : 0,
   page: PAGES[prefs.start === 'last' ? prefs.last : 'home'] ? (prefs.start === 'last' ? prefs.last : 'home') : 'home',
-  profile: 'balanced', picked: false,
+  profile: PROFILES[prefs.profile] ? prefs.profile : 'balanced', picked: Boolean(PROFILES[prefs.profile]),
+  keep: new Set(prefs.keep ?? []), turnedOff: new Set(),
   hw: null, status: null, wanted: new Set(), ran: new Set(), open: new Set(),
   filter: 'profile', q: '',
   appTab: 'install', installed: null, removable: null, install: new Set(), remove: new Set(),
   sizes: null, clean: null, health: null, dns: null, look: null,
-  color: '#7aa5ff', colorBar: false, colorTitle: false, wall: 'Rings',
+  color: '#2468ff', colorBar: false, colorTitle: false, wall: 'Rings',
   reboot: false, winAccent: null,
 };
 const data = { tweaks: {}, apps: [], remove: [], clean: [] };
@@ -60,8 +62,8 @@ function applyPrefs() {
   const wanted = Color.rgb((prefs.winColor && S.winAccent) || prefs.accent);
   const css = getComputedStyle(root);
   const grounds = ['--raised', '--surface', '--bg'].map((v) => Color.rgb(css.getPropertyValue(v).trim()));
-  // o preenchimento precisa aparecer sobre o fundo (3:1); texto e icones na cor, 4,5:1
-  const main = Color.readable(wanted, grounds, 3);
+  // o preenchimento fica o mais fiel possivel; o contraste alto (4,5:1) e do texto e dos icones na cor
+  const main = Color.readable(wanted, grounds, theme === 'light' ? 1.4 : 2.5);
   root.style.setProperty('--accent', Color.hex(main));
   root.style.setProperty('--on-accent', Color.hex(Color.over(main)));
   root.style.setProperty('--accent-text', Color.hex(Color.readable(wanted, grounds, 4.5)));
@@ -76,10 +78,11 @@ const profileSet = (id) => [...PROFILES[id].items, ...COMMON];
 const blocked = (id) => Boolean(NEEDS[id] && S.hw && !NEEDS[id].ok(S.hw));
 const undoTime = (id) => S.status?.undo.find((u) => u[0] === id)?.[1];
 
-// on, off, na, blocked, wait (vale ao reiniciar), drift (voltou sozinho), once (acao que roda uma vez)
+// on, off, na, blocked, wait (vale ao reiniciar), offwait (desliga ao reiniciar), drift (voltou sozinho), once (acao que roda uma vez)
 function stateOf(id) {
   const s = S.status?.tweaks[id];
   if (!s) return 'off';
+  if (s === 'on' && data.tweaks[id]?.reboot && (S.turnedOff.has(id) || undoTime(`off${id}`) > S.status.boot)) return 'offwait';
   if (s === 'on' || s === 'na') return s;
   if (s === 'unknown') return S.ran.has(id) ? 'on' : 'once';
   if (blocked(id)) return 'blocked';
@@ -88,13 +91,36 @@ function stateOf(id) {
   return 'off';
 }
 const isOn = (s) => s === 'on' || s === 'wait';
-const usable = (s) => s !== 'na' && s !== 'blocked';
+const usable = (s) => s !== 'na' && s !== 'blocked' && s !== 'offwait';
+const canOff = (id) => Boolean(undoTime(id) || S.status?.reset.includes(id));
+// perfis que tem o item, quando o escolhido nao tem
+const othersOf = (id) => (profileSet(S.profile).includes(id) ? [] : Object.values(PROFILES).filter((x) => x.items.includes(id)));
+
+/// Marcar a mao um item de outro perfil vale mais que o perfil, ate a pessoa escolher um perfil de novo.
+function setWanted(id, on) {
+  S.wanted[on ? 'add' : 'delete'](id);
+  S.keep[on && othersOf(id).length ? 'add' : 'delete'](id);
+  prefs.keep = [...S.keep];
+  savePrefs();
+}
+function pickProfile(id) {
+  S.profile = prefs.profile = id;
+  S.picked = true;
+  S.keep.clear();
+  prefs.keep = [];
+  savePrefs();
+  resetWanted();
+  render();
+}
 
 function resetWanted() {
   const base = new Set(profileSet(S.profile));
   S.wanted = new Set(Object.keys(data.tweaks).filter((id) => {
     const s = stateOf(id);
-    return isOn(s) || s === 'drift' || (usable(s) && base.has(id));
+    if (!usable(s)) return false;
+    if (base.has(id) || S.keep.has(id)) return true;
+    // ligado, mas so de outro perfil: desliga
+    return (isOn(s) || s === 'drift') && !(othersOf(id).length && (s === 'drift' || canOff(id)));
   }));
 }
 function changes() {
@@ -102,12 +128,13 @@ function changes() {
   for (const id of CATEGORIES.flatMap((c) => c.items)) {
     const s = stateOf(id);
     if (S.wanted.has(id) && usable(s) && !isOn(s)) on.push(id);
-    if (!S.wanted.has(id) && isOn(s) && undoTime(id)) off.push(id);
+    if (!S.wanted.has(id) && isOn(s) && canOff(id)) off.push(id);
   }
   return { on, off, all: [...on, ...off] };
 }
 
 const nameOf = (id) => {
+  if (/^off[A-Z]/.test(id)) return t('offOf', nameOf(id.slice(3)));
   if (id.startsWith('fix')) return t('fixOf', l(HEALTH[id.slice(3)]?.t, '…', '…'));
   return l(data.tweaks[id]?.title ?? EXTRA_NAMES[id] ?? data.clean.find((c) => c.id === id)?.title ?? data.remove.find((r) => r.id === id)?.name)
     || data.apps.find((a) => a.id === id)?.name || l(HEALTH[id]?.t, '…', '…') || id;
@@ -124,7 +151,7 @@ pages.home = () => {
     ? [['cpu', h.cpu], ['gpu', h.gpu && size(h.gpu, h.vram_gb)], ['ram', h.ram_gb && `${h.ram_gb} GB`], ['disk', disk[h.disk]]]
     : ['cpu', 'gpu', 'ram', 'disk'].map((k) => [k, t('reading')]);
   const cards = Object.entries(PROFILES).map(([id, x]) => el('label', { className: 'card' },
-    el('input', { type: 'radio', name: 'profile', id: `p_${id}`, checked: id === S.profile, onchange: () => { S.profile = id; S.picked = true; resetWanted(); render(); } }),
+    el('input', { type: 'radio', name: 'profile', id: `p_${id}`, checked: id === S.profile, onchange: () => pickProfile(id) }),
     icon(x.icon, 'i glyph'),
     el('strong', { textContent: l(x.name) }), el('span', { className: 'who', textContent: l(x.who) }), el('span', { className: 'what', textContent: l(x.what) }),
     h?.recommended === id ? el('span', { className: 'pick', textContent: t('pick') }) : null));
@@ -137,7 +164,7 @@ pages.home = () => {
 };
 function facts() {
   const ids = CATEGORIES.flatMap((c) => c.items);
-  const todo = changes().all.length;
+  const c = changes(), todo = c.all.length, foreign = c.off.filter((id) => othersOf(id).length).length;
   const drift = ids.filter((id) => stateOf(id) === 'drift');
   const last = Math.max(0, ...S.status.undo.map((u) => u[1]));
   const name = l(PROFILES[S.profile].name);
@@ -145,6 +172,7 @@ function facts() {
   return [
     S.reboot || ids.some((id) => stateOf(id) === 'wait') ? li(t('homeReboot'), t('rebootNow'), askReboot, 'warn') : null,
     li(todo ? t('homeTodo', name, things(todo)) : t('homeAll', name), t('seeEach'), () => { S.filter = 'profile'; go('tweaks'); }),
+    foreign ? li(many(foreign, 'homeOff1', 'homeOff')) : null,
     li(t('homeOn', ids.filter((id) => isOn(stateOf(id))).length)),
     drift.length ? li(t('homeDrift', drift.map(nameOf).join(', ')), null, null, 'warn') : null,
     last ? li(t('homeUndo', when(last)), t('seeHistory'), () => go('history')) : null,
@@ -177,11 +205,11 @@ function tweakList() {
 }
 function tweakRow(id) {
   const c = data.tweaks[id], s = stateOf(id), want = S.wanted.has(id), on = isOn(s);
-  const locked = !usable(s) || (on && !undoTime(id));
+  const locked = !usable(s) || (on && !canOff(id));
   const [text, cls] = s === 'na' ? [t('stNa'), ''] : s === 'blocked' ? [t('stBlocked'), '']
-    : on && !want ? [t('stUndo'), 'will'] : s === 'wait' ? [t('stWait'), 'warn'] : on ? [t('stOn'), 'on']
+    : s === 'offwait' ? [t('stWait'), 'warn'] : on && !want ? [t('stUndo'), 'will'] : s === 'wait' ? [t('stWait'), 'warn'] : on ? [t('stOn'), 'on']
       : want ? [t('stApply'), 'will'] : s === 'drift' ? [t('stDrift'), 'warn'] : s === 'once' ? [t('stOnce'), ''] : [t('stOff'), ''];
-  const box = el('input', { type: 'checkbox', className: 'cb', id: `t_${id}`, checked: usable(s) && want, disabled: locked, onchange: () => { S.wanted[box.checked ? 'add' : 'delete'](id); render(); } });
+  const box = el('input', { type: 'checkbox', className: 'cb', id: `t_${id}`, checked: usable(s) && want, disabled: locked, onchange: () => { setWanted(id, box.checked); render(); } });
   const open = S.open.has(id);
   return el('div', { className: usable(s) ? 'row' : 'row off' },
     box,
@@ -192,7 +220,8 @@ function tweakRow(id) {
       s === 'blocked' ? p(l(NEEDS[id].why)) : s === 'na' ? p(t('naWhy')) : null,
       p(`${t(`risk${c.risk}`)}. ${l(c.why)}`, `r${c.risk}`),
       c.reboot ? p(`${t('reboot')}.`) : null,
-      on ? p(undoTime(id) ? t('canUndo') : t('before')) : null) : null);
+      othersOf(id).length ? p(`${t('ofOther', othersOf(id).map((x) => l(x.name)).join(', '))}.`) : null,
+      on ? p(t(undoTime(id) ? 'canUndo' : canOff(id) ? 'canReset' : 'before')) : null) : null);
 }
 
 const tabs = (key, list) => el('div', { className: 'chips' }, list.map(([id, name]) => btn(name, () => { S[key] = id; render(); }, 'chip', { id: `tab_${id}`, ariaPressed: String(S[key] === id) })));
@@ -257,7 +286,7 @@ pages.health = () => {
   const row = (c) => {
     const h = HEALTH[c.id];
     if (!h) return null;
-    const act = { fix: [t('fix'), () => runOp('fix', [c.id], 'runFix')], tweak: [t('seeTweak'), () => { S.wanted.add(h.to); S.q = ''; S.filter = CATEGORIES.find((x) => x.items.includes(h.to)).id; S.open.add(h.to); go('tweaks'); }], open: [t('open'), () => guard(invoke('open_settings', { id: h.to }))], page: [t('open'), () => go(h.to)] }[h.act];
+    const act = { fix: [t('fix'), () => runOp('fix', [c.id], 'runFix')], tweak: [t('seeTweak'), () => { setWanted(h.to, true); S.q = ''; S.filter = CATEGORIES.find((x) => x.items.includes(h.to)).id; S.open.add(h.to); go('tweaks'); }], open: [t('open'), () => guard(invoke('open_settings', { id: h.to }))], page: [t('open'), () => go(h.to)] }[h.act];
     return el('div', { className: 'row' },
       el('span', { className: `sev ${c.sev}`, title: t(SEV[c.sev][1]) }, icon(SEV[c.sev][0])),
       el('div', { className: 'text' }, el('b', { textContent: l(h.t, ...c.args) }), h.d ? p(l(h.d, ...c.args)) : null),
@@ -429,9 +458,10 @@ function review() {
   if (!c.all.length) { closeDialog(); return; }
   const row = (id) => {
     const x = data.tweaks[id], keep = S.wanted.has(id);
-    const box = el('input', { type: 'checkbox', className: 'cb', id: `r_${id}`, checked: true, onchange: () => { S.wanted[keep ? 'delete' : 'add'](id); render(); review(); } });
+    const box = el('input', { type: 'checkbox', className: 'cb', id: `r_${id}`, checked: true, onchange: () => { setWanted(id, !keep); render(); review(); } });
     return el('div', { className: 'row' }, box, el('label', { htmlFor: box.id }, el('b', { textContent: l(x.title) }),
-      keep && x.risk > 1 ? p(`${t(`risk${x.risk}`)}. ${l(x.why)}`, `r${x.risk} warn`) : null, x.reboot ? p(t('reboot')) : null));
+      keep && x.risk > 1 ? p(`${t(`risk${x.risk}`)}. ${l(x.why)}`, `r${x.risk} warn`) : null,
+      !keep && othersOf(id).length ? p(t('ofOther', othersOf(id).map((o) => l(o.name)).join(', '))) : null, x.reboot ? p(t('reboot')) : null));
   };
   const pt = el('input', { type: 'checkbox', className: 'cb', id: 'pt', checked: point, onchange: () => { point = pt.checked; } });
   const top = dialog.querySelector('.scroll')?.scrollTop ?? 0;
@@ -475,6 +505,11 @@ async function runOp(op, ids, head, restore = false, count = ids.length) {
 async function afterRun(op, results) {
   const ok = [...results.values()].filter((r) => r.st !== 'error').map((r) => r.id);
   if (ok.includes('OptimizeDrive')) S.ran.add('OptimizeDrive');
+  for (const r of results.values()) {
+    if (/^off[A-Z]/.test(r.id)) S.turnedOff.delete(r.id.slice(3)); // desfez o desligar
+    else if (r.st === 'undone' || r.st === 'off') S.turnedOff.add(r.id);
+    else if (r.st === 'ok') S.turnedOff.delete(r.id);
+  }
   if (op === 'install') { ok.forEach((id) => S.install.delete(id)); await load.installed(true); }
   if (op === 'remove') { ok.forEach((id) => S.remove.delete(id)); await load.removable(true); }
   if (op === 'clean') await load.sizes(true);
@@ -486,14 +521,14 @@ function showResult(end, list) {
   list.sort((a, b) => (rank[a.st] ?? 2) - (rank[b.st] ?? 2));
   const freed = list.reduce((a, r) => a + (r.freed ?? 0), 0);
   const bad = list.some((r) => r.st in rank);
-  const text = { ok: 'rOk', already: 'rAlready', na: 'rNa', partial: 'rPartial', undone: 'rUndone', error: 'rError' };
+  const text = { ok: 'rOk', already: 'rAlready', na: 'rNa', partial: 'rPartial', undone: 'rUndone', off: 'rOff', error: 'rError' };
   const why = (r) => (r.open?.length ? t('openBrowser', r.open.join(', ')) : r.st === 'error' ? r.msg : r.st === 'partial' ? t('partialWhy') : '');
   show(el('h2', { textContent: t(end.cancelled ? 'cancelled' : end.error ? 'failed' : bad ? 'endedBad' : 'ended') }),
     end.cancelled ? p(t('cancelledHint')) : end.error ? p(end.error, 'bad') : null,
     freed ? p(t('freed', bytes(freed))) : null,
     list.length ? el('div', { className: 'scroll', tabIndex: 0 }, list.map((r) => el('div', { className: 'row plain' },
       el('div', { className: 'text' }, el('b', { textContent: nameOf(r.id) }), why(r) ? p(why(r)) : null),
-      el('span', { className: `state ${r.st === 'error' ? 'bad' : r.st === 'partial' ? 'warn' : r.st === 'ok' || r.st === 'undone' ? 'on' : ''}`, textContent: r.freed ? bytes(r.freed) : t(text[r.st] ?? 'rOk') })))) : null,
+      el('span', { className: `state ${r.st === 'error' ? 'bad' : r.st === 'partial' ? 'warn' : ['ok', 'undone', 'off'].includes(r.st) ? 'on' : ''}`, textContent: r.freed ? bytes(r.freed) : t(text[r.st] ?? 'rOk') })))) : null,
     end.reboot ? p(t('rebootAsk'), 'warn') : null,
     el('div', { className: 'foot' }, end.reboot ? [btn(t('later'), closeDialog), btn(t('rebootNow'), () => guard(invoke('reboot')), 'btn main')] : btn(t('done'), closeDialog, 'btn main', { id: 'yes' })));
 }

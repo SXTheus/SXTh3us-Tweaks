@@ -207,7 +207,25 @@ pub fn restore_service(name: &str, start: u32, delayed: bool) -> Res {
     if service_start(name).is_none() {
         return Ok(()); // o programa dono do servico foi removido
     }
-    configure_service(name, start, delayed).or_else(|_| reg::set_plain(&svc_key(name), "Start", &reg::dword(start)))
+    configure_service(name, start, delayed).or_else(|_| reg::set_plain(&svc_key(name), "Start", &reg::dword(start)))?;
+    if start == 4 {
+        let _ = stop_service(name);
+    }
+    Ok(())
+}
+
+/// Volta um servico desativado ao padrao do Windows e liga, se ele for automatico.
+pub fn enable_service(j: &mut Journal, name: &str, start: u32, delayed: bool) -> Res {
+    let Some(old) = service_start(name) else { return Ok(()) };
+    if old != 4 {
+        return Ok(());
+    }
+    j.add(Undo::Svc { name: name.into(), start: old, delayed: false })?;
+    restore_service(name, start, delayed)?;
+    if start == 2 {
+        let _ = start_service(name);
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------------ tarefas agendadas
@@ -412,12 +430,12 @@ pub fn drag_full_windows() {
     spi(SPI_SETDRAGFULLWINDOWS.0, 1, None);
 }
 
-pub fn animations_off() {
-    let mut a = ANIMATIONINFO { cbSize: size_of::<ANIMATIONINFO>() as u32, iMinAnimate: 0 };
+pub fn animations(on: bool) {
+    let mut a = ANIMATIONINFO { cbSize: size_of::<ANIMATIONINFO>() as u32, iMinAnimate: on.into() };
     spi(SPI_SETANIMATION.0, a.cbSize, Some(&mut a as *mut _ as *mut c_void));
     // menus, caixas de combinacao, listas, selecao, dicas, sombras e controles
     for action in [0x1003, 0x1005, 0x1007, 0x1015, 0x1017, 0x101B, 0x1025, 0x1043] {
-        spi(action, 0, Some(std::ptr::null_mut()));
+        spi(action, 0, Some(std::ptr::without_provenance_mut(on.into())));
     }
 }
 

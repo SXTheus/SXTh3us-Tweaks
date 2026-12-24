@@ -31,14 +31,14 @@ const PROFILES = {
     icon: '<path d="M20 4c-6-1-13 2-14 9l-1 5 5-1c7-1 11-7 10-13z"/><path d="M3 21 14 10"/>',
     who: ['Ideal com até 8 GB de RAM', 'Best with up to 8 GB of RAM'],
     what: ['Menos coisa rodando e um Windows mais simples, para o PC respirar.', 'Fewer things running and a simpler Windows, so your PC can breathe.'],
-    items: ['VisualFx', 'BackgroundApps', 'SearchIndexOff', 'EdgeLite', 'BraveLite', 'ErrorReporting', 'PowerPlan', 'ForegroundBoost', 'Pagefile', 'OptimizeDrive'],
+    items: ['VisualFx', 'BackgroundApps', 'SearchIndexOff', 'ErrorReporting', 'PowerPlan', 'ForegroundBoost', 'Pagefile', 'OptimizeDrive'],
   },
   balanced: {
     name: ['Equilíbrio', 'Balance'],
     icon: ICONS.tweaks,
     who: ['Ideal com 16 GB de RAM', 'Best with 16 GB of RAM'],
     what: ['Só o que faz diferença, sem mudar o visual do Windows.', 'Only what makes a difference, without changing how Windows looks.'],
-    items: ['PowerPlan', 'Hags', 'ForegroundBoost', 'Pagefile', 'EdgeLite', 'UsbHidPower'],
+    items: ['PowerPlan', 'Hags', 'ForegroundBoost', 'Pagefile', 'UsbHidPower'],
   },
   power: {
     name: ['Potência', 'Power'],
@@ -50,7 +50,7 @@ const PROFILES = {
 };
 // entra em todos os perfis
 const COMMON = [
-  'GameMode', 'GameBarOff', 'WindowedGames', 'MouseAccel', 'StickyKeys', 'Ads', 'AiOff', 'Widgets', 'WebSearchOff', 'StartClean', 'EndTask', 'WindowsUx', 'DeliveryOpt',
+  'GameMode', 'GameBarOff', 'WindowedGames', 'MouseAccel', 'StickyKeys', 'Ads', 'AiOff', 'Widgets', 'WebSearchOff', 'StartClean', 'EndTask', 'WindowsUx', 'DeliveryOpt', 'EdgeLite', 'BraveLite',
   'Telemetry', 'TelemetryTasks', 'SvcTelemetry', 'EdgeTelemetry', 'ChromeTelemetry', 'BraveTelemetry', 'FirefoxTelemetry', 'OfficeTelemetry', 'DevTelemetry', 'NvidiaTelemetry',
 ];
 
@@ -142,8 +142,8 @@ const EXTRA_NAMES = {
 };
 
 const SWATCHES = [
-  ['#7aa5ff', ['Azul', 'Blue']], ['#4cc9d8', ['Ciano', 'Cyan']], ['#58c98b', ['Verde', 'Green']], ['#e3b341', ['Amarelo', 'Yellow']],
-  ['#f28c5a', ['Laranja', 'Orange']], ['#f07a8c', ['Coral', 'Coral']], ['#e07fd0', ['Rosa', 'Pink']], ['#a68cff', ['Violeta', 'Violet']],
+  ['#2468ff', ['Azul', 'Blue']], ['#00c8f0', ['Ciano', 'Cyan']], ['#10d868', ['Verde', 'Green']], ['#ffc800', ['Amarelo', 'Yellow']],
+  ['#ff7414', ['Laranja', 'Orange']], ['#ff3350', ['Vermelho', 'Red']], ['#ff3ccf', ['Rosa', 'Pink']], ['#8a45ff', ['Violeta', 'Violet']],
 ];
 const WALLS = { Rings: ['Anéis', 'Rings'], Waves: ['Ondas', 'Waves'], Hex: ['Hexágonos', 'Hexagons'], Aurora: ['Aurora', 'Aurora'], Minimal: ['Mínimo', 'Minimal'] };
 
@@ -172,21 +172,21 @@ const TX = {
   search: ['Procurar ajuste', 'Search tweaks'],
   chipProfile: ['Do perfil {0}', '{0} profile'], chipAll: ['Todos', 'All'],
   nothing: ['Nenhum ajuste com “{0}”.', 'No tweak matches “{0}”.'],
-  stOn: ['Ativo', 'Active'], stOff: ['Desligado', 'Off'], stNa: ['Não se aplica aqui', 'Does not apply here'], stApply: ['Vai ligar', 'Will turn on'], stUndo: ['Vai desfazer', 'Will undo'],
+  stOn: ['Ativo', 'Active'], stOff: ['Desligado', 'Off'], stNa: ['Não se aplica aqui', 'Does not apply here'], stApply: ['Vai ligar', 'Will turn on'], stUndo: ['Vai desligar', 'Will turn off'],
   stWait: ['Vale ao reiniciar', 'After restart'], stDrift: ['Voltou ao que era', 'Went back'], stOnce: ['Roda uma vez', 'Runs once'], stBlocked: ['Bloqueado', 'Blocked'],
   more: ['Detalhes de {0}', 'Details of {0}'],
   risk1: ['Risco baixo', 'Low risk'], risk2: ['Risco médio', 'Medium risk'], risk3: ['Risco alto', 'High risk'],
   reboot: ['Precisa reiniciar', 'Needs a restart'],
   naWhy: ['O programa ou a peça que este ajuste muda não existe neste PC.', 'The program or part this tweak changes does not exist on this PC.'],
-  before: ['Já estava assim antes. O app só desfaz o que ele mesmo mudou.', 'It was already like this. The app only undoes what it changed itself.'],
-  canUndo: ['Dá para desfazer desmarcando.', 'Uncheck to undo.'],
+  before: ['Já estava assim antes, e o padrão depende do seu aparelho. Por isso o app não desliga.', 'It was already like this, and the default depends on your device. So the app does not turn it off.'],
+  canUndo: ['Desmarque para voltar ao que era antes.', 'Uncheck to go back to how it was.'], canReset: ['Desmarque para voltar ao padrão do Windows.', 'Uncheck to go back to the Windows default.'], ofOther: ['É do perfil {0}', 'Belongs to the {0} profile'], offOf: ['Desligado: {0}', 'Turned off: {0}'], homeOff: ['{0} ligadas são de outros perfis e vão desligar.', '{0} belong to other profiles and will turn off.'], homeOff1: ['{0} ligada é de outro perfil e vai desligar.', '{0} belongs to another profile and will turn off.'],
 
   sumChange1: ['mudança', 'change'], sumChangeN: ['mudanças', 'changes'],
   sumReboot1: ['{0} pede reinício', '{0} needs a restart'], sumRebootN: ['{0} pedem reinício', '{0} need a restart'],
   sumRisk: ['{0} de risco médio ou alto', '{0} with medium or high risk'],
   review: ['Revisar', 'Review'],
   reviewTitle: ['Revisar antes de aplicar', 'Review before applying'],
-  willOn: ['Vai ligar', 'Will turn on'], willUndo: ['Vai desfazer', 'Will undo'],
+  willOn: ['Vai ligar', 'Will turn on'], willUndo: ['Vai desligar', 'Will turn off'],
   point: ['Criar ponto de restauração antes', 'Create a restore point first'],
   pointHint: ['Leva até um minuto. É uma segurança a mais: o app já guarda o valor antigo de cada ajuste.', 'Takes up to a minute. It is extra safety: the app already saves the old value of each tweak.'],
   admin: ['O Windows vai pedir permissão de administrador.', 'Windows will ask for administrator permission.'],
@@ -199,7 +199,7 @@ const TX = {
   cancelled: ['Cancelado', 'Cancelled'], cancelledHint: ['O pedido de administrador não foi aceito. Nada mudou.', 'The administrator request was not accepted. Nothing changed.'],
   ended: ['Pronto', 'Done'], endedBad: ['Terminou, com avisos', 'Finished with warnings'], failed: ['Não terminou', 'Did not finish'],
   freed: ['{0} liberados', '{0} freed'],
-  rOk: ['Feito', 'Done'], rAlready: ['Já estava', 'Already there'], rNa: ['Não se aplica', 'Not applicable'], rPartial: ['Em parte', 'Partly'], rUndone: ['Desfeito', 'Undone'], rError: ['Não deu', 'Failed'],
+  rOk: ['Feito', 'Done'], rAlready: ['Já estava', 'Already there'], rNa: ['Não se aplica', 'Not applicable'], rPartial: ['Em parte', 'Partly'], rUndone: ['Desfeito', 'Undone'], rOff: ['Desligado', 'Turned off'], rError: ['Não deu', 'Failed'],
   openBrowser: ['{0} está aberto. Feche e limpe de novo.', '{0} is open. Close it and clean again.'],
   partialWhy: ['O Windows protege uma parte e não deixou mudar.', 'Windows protects part of it and did not allow the change.'],
   rebootAsk: ['Reinicie o PC para terminar.', 'Restart the PC to finish.'], rebootNow: ['Reiniciar agora', 'Restart now'], later: ['Depois', 'Later'],
