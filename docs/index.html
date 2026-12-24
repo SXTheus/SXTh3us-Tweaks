@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SXTh3us Tweaks</title>
+<meta name="description" content="Deixa o Windows 11 leve, rápido e do seu jeito, e guarda o que mudou para você poder voltar. Grátis e de código aberto.">
+<meta name="theme-color" content="#2468ff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SXTh3us Tweaks">
+<meta property="og:description" content="Deixa o Windows 11 leve, rápido e do seu jeito, e guarda o que mudou para você poder voltar.">
+<meta property="og:url" content="https://sxtheus.github.io/SXTh3us-Tweaks/">
+<meta property="og:image" content="https://sxtheus.github.io/SXTh3us-Tweaks/site/inicio-pt.png">
+<link rel="canonical" href="https://sxtheus.github.io/SXTh3us-Tweaks/">
+<link rel="icon" href="site/icone.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: dark; --bg: #11141b; --surface: #191e28; --raised: #212835; --line: #2c3443; --edge: #6b778c; --text: #eef1f6; --muted: #a9b3c3; --blue: #2468ff; --sky: #7aa3ff; --display: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; min-width: 0; margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font: 1.0625rem/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--sky); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.08; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 5.6vw, 4.25rem); letter-spacing: -.015em; }
+h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); }
+h3 { font-size: 1.25rem; }
+.band { padding: clamp(56px, 8vw, 104px) max(5vw, 18px); }
+.in { max-width: 1160px; margin-inline: auto; }
+.lead { color: var(--muted); max-width: 40rem; margin-top: 14px; }
+
+/* topo */
+.hero { background: linear-gradient(var(--blue) 0 calc(100% - clamp(90px, 17vw, 230px)), var(--bg) 0); padding: 0 max(5vw, 18px); overflow: hidden; }
+header { display: flex; align-items: center; gap: 8px 20px; padding-block: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 600; white-space: nowrap; }
+.brand svg { width: 26px; height: 26px; fill: #fff; }
+.brand circle { fill: var(--blue); }
+header a { color: #fff; font-weight: 600; text-decoration: none; padding: 10px 0; }
+header a:hover { text-decoration: underline; }
+.lang { display: flex; border: 1px solid #ffffff80; border-radius: 9px; overflow: hidden; }
+.lang button { background: none; border: 0; min-width: 44px; min-height: 40px; font-weight: 600; font-size: .875rem; }
+.lang [aria-pressed="true"] { background: #fff; color: #0f3aa8; }
+.lang button:focus-visible { outline-offset: -4px; }
+.pitch { padding-block: clamp(32px, 6vw, 76px) clamp(36px, 5vw, 60px); }
+.pitch h1 { max-width: 13em; }
+.pitch p { max-width: 36rem; font-size: 1.1875rem; margin-top: 18px; }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 28px; }
+.btn { display: inline-block; background: #fff; color: #0f3aa8; font-weight: 700; text-decoration: none; padding: 14px 26px; border-radius: 12px; }
+.btn:hover { background: #dfe9ff; }
+.shot { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 24px 60px #0008; width: 100%; }
+
+/* niveis */
+.pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 32px; border: 0; padding: 0; }
+.pick label { position: relative; background: var(--surface); border: 2px solid transparent; border-radius: 16px; padding: 18px 20px; cursor: pointer; }
+.pick label:hover { background: var(--raised); }
+.pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.pick label:has(:checked) { background: var(--blue); }
+.pick label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 3px; }
+.pick b { display: block; font: 600 1.5rem/1.2 var(--display); }
+.pick span { color: var(--muted); }
+.pick label:has(:checked) span { color: #fff; }
+.count { margin: 28px 0 14px; font: 600 1.25rem/1.3 var(--display); }
+.board { columns: 3; column-gap: 36px; list-style: none; padding: 0; }
+.board li { break-inside: avoid; display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: .9375rem; line-height: 1.35; color: var(--muted); }
+.board li::before { content: ""; flex: none; width: 34px; height: 19px; border-radius: 10px; background: radial-gradient(circle at 9.5px 50%, var(--edge) 5.5px, transparent 6.2px) no-repeat, var(--raised); transition: background-color .2s; }
+.board .on { color: var(--text); }
+.board .on::before { background: radial-gradient(circle at 24.5px 50%, #fff 5.5px, transparent 6.2px) no-repeat, var(--blue); }
+.note { color: var(--muted); font-size: .9375rem; margin-top: 22px; max-width: 46rem; }
+
+/* resto */
+.alt { background: var(--surface); }
+.two { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+dl { margin-top: 26px; display: grid; gap: 16px; }
+dt { font-weight: 700; }
+dd { margin: 0; color: var(--muted); }
+.trust { display: grid; grid-template-columns: 1fr 1fr; gap: 20px clamp(28px, 5vw, 72px); margin-top: 32px; }
+.trust p { color: var(--muted); margin-top: 6px; }
+.trust div { border-top: 1px solid var(--line); padding-top: 18px; }
+.cmd { display: flex; gap: 10px; align-items: stretch; margin-top: 14px; }
+pre { flex: 1; overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font: .9375rem/1.5 "Cascadia Mono", Consolas, monospace; }
+.cmd button { background: var(--raised); border: 1px solid var(--edge); border-radius: 12px; padding: 0 20px; min-height: 48px; font-weight: 600; }
+.cmd button:hover { border-color: #fff; }
+.ways { display: grid; gap: 36px; margin-top: 32px; }
+.ways p { color: var(--muted); max-width: 46rem; margin-top: 6px; }
+.ways .btn { background: var(--blue); color: #fff; margin-top: 14px; }
+.ways .btn:hover { background: #1f5be0; }
+footer { padding: 36px max(5vw, 18px) 48px; color: var(--muted); font-size: .9375rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 14px; }
+footer nav a { padding: 8px 0; }
+@media (max-width: 900px) { .board { columns: 2; } .two { grid-template-columns: 1fr; } }
+@media (max-width: 620px) {
+  .pick, .trust { grid-template-columns: 1fr; }
+  .board { columns: 1; }
+  .cmd { flex-direction: column; }
+  .hero .shot { width: 170%; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="hero"><div class="in">
+  <header>
+    <div class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="2" width="18" height="7" rx="3.5"/><circle cx="15.5" cy="5.5" r="2"/><rect x="1" y="11" width="18" height="7" rx="3.5"/><circle cx="4.5" cy="14.5" r="2"/></svg>SXTh3us Tweaks</div>
+    <a href="https://github.com/SXTheus/SXTh3us-Tweaks">GitHub</a>
+    <div class="lang" role="group" aria-label="Idioma / Language"><button type="button" id="pt">PT</button><button type="button" id="en">EN</button></div>
+  </header>
+  <div class="pitch">
+    <h1 data-en="A light, fast Windows 11, set up your way">Windows 11 leve, rápido e do seu jeito</h1>
+    <p data-en="Pick a level, check what changes and apply. The app saves how things were, so you can go back.">Escolha um nível, confira o que muda e aplique. O programa guarda como estava, para você poder voltar.</p>
+    <div class="go">
+      <a class="btn" href="https://github.com/SXTheus/SXTh3us-Tweaks/releases/latest/download/SXTh3us-Tweaks.exe" data-en="Download for free">Baixar grátis</a>
+      <span data-en="64-bit Windows 11. Single file, no installer.">Windows 11 de 64 bits. Um arquivo só, sem instalador.</span>
+    </div>
+  </div>
+  <img class="shot" src="site/inicio-pt.png" data-src-en="site/inicio-en.png" width="1680" height="1140" alt="Tela inicial do programa, com os níveis Seguro, Equilibrado e Ultra" data-alt-en="App home screen with the Safe, Balanced and Ultra levels">
+</div></div>
+
+<main>
+<section class="band"><div class="in">
+  <h2 data-en="Three levels. See what each one turns on">Três níveis. Veja o que cada um liga</h2>
+  <p class="lead" data-en="Each level includes everything from the one before. In the app, you uncheck whatever you don't want before applying.">Cada nível inclui tudo do anterior. No programa, você desmarca o que não quiser antes de aplicar.</p>
+  <fieldset class="pick" id="pick" aria-label="Nível / Level">
+    <label><input type="radio" name="level" value="0"><b data-en="Safe">Seguro</b><span data-en="For the lightest touch">Para mexer o mínimo</span></label>
+    <label><input type="radio" name="level" value="1" checked><b data-en="Balanced">Equilibrado</b><span data-en="For gaming. Recommended">Para jogar. Recomendado</span></label>
+    <label><input type="radio" name="level" value="2"><b>Ultra</b><span data-en="For squeezing out everything">Para tirar tudo do PC</span></label>
+  </fieldset>
+  <p class="count" id="count" role="status"></p>
+  <ul class="board" id="board"></ul>
+  <p class="note" data-en="This is only a demo: nothing changes on your PC from here. Tweaks that don't apply to your PC are left out. The other tweaks belong to no level and only turn on if you check them.">Aqui é só demonstração: nada muda no seu PC por esta página. O que não se aplica ao seu PC fica de fora. Os outros ajustes não entram em nenhum nível: só ligam se você marcar.</p>
+</div></section>
+
+<section class="band alt"><div class="in two">
+  <div>
+    <h2 data-en="It also takes care of the rest">Também cuida do resto</h2>
+    <dl>
+      <div><dt data-en="Apps">Aplicativos</dt><dd data-en="Installs several at once through winget and removes the preinstalled ones.">Instala vários de uma vez pelo winget e remove os de fábrica.</dd></div>
+      <div><dt data-en="Cleanup">Limpeza</dt><dd data-en="Shows how much space each item takes before deleting.">Mostra quanto cada item ocupa antes de apagar.</dd></div>
+      <div><dt data-en="PC health">Saúde do PC</dt><dd data-en="Looks for problems and only fixes them when you click.">Procura problemas e só corrige quando você clica.</dd></div>
+      <div><dt data-en="Appearance">Aparência</dt><dd data-en="Theme, color and wallpapers drawn on the spot.">Tema, cor e papéis de parede desenhados na hora.</dd></div>
+      <div><dt data-en="Tools">Ferramentas</dt><dd data-en="Faster DNS, Windows repair, restore point and account password.">DNS mais rápido, reparo do Windows, ponto de restauração e senha da conta.</dd></div>
+    </dl>
+  </div>
+  <img class="shot" loading="lazy" src="site/aparencia-pt.png" data-src-en="site/aparencia-en.png" width="1680" height="1140" alt="Tela Aparência, com tema, cor e papéis de parede" data-alt-en="Appearance screen with theme, color and wallpapers">
+</div></section>
+
+<section class="band"><div class="in">
+  <h2 data-en="You stay in control">Quem manda é você</h2>
+  <div class="trust">
+    <div><h3 data-en="You can go back">Dá para voltar atrás</h3><p data-en="History undoes one tweak or all of them, back to the value each one had. Removed apps, installed programs and cleaned files don't come back that way.">O Histórico desfaz um ajuste ou todos, e cada um volta ao valor que tinha. Apps removidos, programas instalados e arquivos apagados na limpeza não voltam por ali.</p></div>
+    <div><h3 data-en="Protection stays on">A proteção continua ligada</h3><p data-en="It doesn't turn off Defender, Firewall, SmartScreen, UAC or Windows Update. Turning off core isolation (VBS) lowers protection, so it is in no level.">Não desliga o Defender, o Firewall, o SmartScreen, o UAC nem o Windows Update. Desligar o isolamento de núcleo (VBS) reduz a proteção, então não entra em nenhum nível.</p></div>
+    <div><h3 data-en="No data collection">Não coleta dados</h3><p data-en="No account. It only goes online to check for updates, install programs, repair Windows and test DNS.">Não tem conta. Só usa a internet para verificar atualizações, instalar programas, reparar o Windows e testar o DNS.</p></div>
+    <div><h3 data-en="Open source">Código aberto</h3><p data-en='Written in Rust, under the MIT license. Anyone can <a href="https://github.com/SXTheus/SXTh3us-Tweaks">read the code</a>.'>Feito em Rust, com licença MIT. Qualquer pessoa pode <a href="https://github.com/SXTheus/SXTh3us-Tweaks">ler o código</a>.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="baixar"><div class="in">
+  <h2 data-en="Download">Baixar</h2>
+  <div class="ways">
+    <div>
+      <h3 data-en="The program">O programa</h3>
+      <p data-en='It has no paid signature, so Windows may show "Windows protected your PC" the first time. Compare the file&#39;s SHA-256 with the one on the <a href="https://github.com/SXTheus/SXTh3us-Tweaks/releases/latest">release page</a>. If they match, click More info, then Run anyway. You don&#39;t need to turn off your antivirus.'>Ele não tem assinatura paga, então o Windows pode mostrar "O Windows protegeu o computador" na primeira vez. Compare o SHA-256 do arquivo com o da <a href="https://github.com/SXTheus/SXTh3us-Tweaks/releases/latest">página da versão</a>. Se for o mesmo, clique em Mais informações e em Executar assim mesmo. Não precisa desligar o antivírus.</p>
+      <a class="btn" href="https://github.com/SXTheus/SXTh3us-Tweaks/releases/latest/download/SXTh3us-Tweaks.exe" data-en="Download SXTh3us-Tweaks.exe">Baixar SXTh3us-Tweaks.exe</a>
+    </div>
+    <div>
+      <h3 data-en="Through PowerShell">Pelo PowerShell</h3>
+      <p data-en="Checks the signature, adds a Start menu shortcut and opens the app. No administrator needed.">Confere a assinatura, cria o atalho no menu Iniciar e abre. Não precisa de administrador.</p>
+      <div class="cmd"><pre tabindex="0"><code id="cmd">irm https://raw.githubusercontent.com/SXTheus/SXTh3us-Tweaks/main/SXTh3us-Tweaks.ps1 | iex</code></pre><button type="button" id="copy" data-en="Copy">Copiar</button></div>
+    </div>
+    <div>
+      <h3 data-en="Installing Windows from scratch">Vai instalar o Windows do zero?</h3>
+      <p data-en='A file on the USB drive installs Windows 11 (in Brazilian Portuguese) without the preinstalled apps, and SXTh3us Tweaks opens on first sign-in. This setup leaves core isolation (VBS) off. <a href="https://github.com/SXTheus/SXTh3us-Tweaks#instalação-do-windows-sem-perguntas">See the steps</a>.'>Um arquivo no pendrive instala o Windows 11 em português já sem os apps de fábrica, e o SXTh3us Tweaks abre no primeiro acesso. Essa instalação deixa o isolamento de núcleo (VBS) desligado. <a href="https://github.com/SXTheus/SXTh3us-Tweaks#instalação-do-windows-sem-perguntas">Veja o passo a passo</a>.</p>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <nav aria-label="Links">
+    <a href="https://github.com/SXTheus/SXTh3us-Tweaks/releases" data-en="What's new">Novidades</a>
+    <a href="https://github.com/SXTheus/SXTh3us-Tweaks/issues/new/choose" data-en="Report a problem">Relatar um problema</a>
+    <a href="https://github.com/SXTheus/SXTh3us-Tweaks/blob/main/LICENSE" data-en="MIT license">Licença MIT</a>
+  </nav>
+  <p data-en="Created by SXTh3us. Use at your own risk. Independent project, not affiliated with Microsoft or the owners of the programs mentioned. Names and trademarks belong to their owners.">Criado por SXTh3us. Use por sua conta e risco. Projeto independente, sem ligação com a Microsoft nem com os donos dos programas citados. Nomes e marcas pertencem aos seus donos.</p>
+</div></footer>
+
+<script>
+// nomes iguais aos do programa (app/ui/catalog.json e app/ui/data.js)
+const LEVELS = [
+  [
+    ["Modo de Jogo ligado","Game Mode on"],
+    ["Otimizações para jogos em janela","Optimizations for windowed games"],
+    ["Prioridade para o programa em uso","Priority for the program in use"],
+    ["Sem anúncios no Iniciar, Explorador e tela de bloqueio","No ads in Start, Explorer and lock screen"],
+    ["Não enviar atualizações para outros PCs","Do not send updates to other PCs"],
+    ["Telemetria no mínimo","Minimum telemetry"],
+    ["Tarefas agendadas de telemetria","Telemetry scheduled tasks"],
+    ["Serviços de telemetria","Telemetry services"],
+    ["Edge sem telemetria","Edge without telemetry"],
+    ["Chrome sem telemetria","Chrome without telemetry"],
+    ["Brave sem telemetria","Brave without telemetry"],
+    ["Firefox sem telemetria","Firefox without telemetry"],
+    ["Office sem telemetria","Office without telemetry"],
+    ["Ferramentas de programação sem telemetria","Developer tools without telemetry"],
+    ["NVIDIA sem telemetria","NVIDIA without telemetry"],
+  ],
+  [
+    ["Energia no máximo","Maximum power"],
+    ["Sem limite de processador em segundo plano","No background processor limit"],
+    ["Placa de vídeo organiza a própria fila (HAGS)","Graphics card manages its own queue (HAGS)"],
+    ["Memória virtual para jogos pesados","Virtual memory for heavy games"],
+    ["Sem pré-carregamento de programas (SysMain)","No program preloading (SysMain)"],
+    ["Sem compressão de memória","No memory compression"],
+    ["Apps em segundo plano desligados","Background apps off"],
+    ["Relatório de Erros desligado","Error Reporting off"],
+    ["Mouse, teclado e USB sem economia de energia","Mouse, keyboard and USB without power saving"],
+    ["Placa de rede sem economia de energia","Network card without power saving"],
+    ["Wi-Fi sem economia de energia","Wi-Fi without power saving"],
+    ["Sem Game Bar e gravação em segundo plano","No Game Bar or background recording"],
+    ["Mouse sem aceleração","No mouse acceleration"],
+    ["Teclas de Aderência desligadas","Sticky Keys off"],
+    ["Menus sem atraso","No menu delay"],
+    ["Finalizar tarefa na barra de tarefas","End task on the taskbar"],
+    ["Copilot, Recall e IA desligados","Copilot, Recall and AI off"],
+    ["Widgets, notícias e clima desligados","Widgets, news and weather off"],
+    ["Pesquisa só no PC, sem Bing","Local-only search, no Bing"],
+    ["Edge leve","Lightweight Edge"],
+    ["Brave leve","Lightweight Brave"],
+  ],
+  [
+    ["Efeitos visuais leves","Light visual effects"],
+    ["Indexação da pesquisa desligada","Search indexing off"],
+    ["Notificações desligadas","Notifications off"],
+    ["Bloquear localização e dados pessoais para apps","Block location and personal data for apps"],
+    ["Iniciar limpo e compacto","Clean, compact Start"],
+    ["Esconder a seção Recomendados","Hide the Recommended section"],
+    ["Barra de tarefas minimalista","Minimal taskbar"],
+    ["Sem histórico de arquivos recentes","No recent files history"],
+  ],
+];
+
+const $ = (id) => document.getElementById(id);
+const all = LEVELS.flatMap((items, level) => items.map((name) => ({ name, level })));
+const texts = [...document.querySelectorAll('[data-en]')].map((e) => [e, e.innerHTML, e.dataset.en]);
+const images = [...document.querySelectorAll('[data-src-en]')].map((e) => [e, [e.getAttribute('src'), e.dataset.srcEn], [e.alt, e.dataset.altEn]]);
+let lang = 0;
+
+function board() {
+  const level = +document.querySelector('#pick :checked').value;
+  const on = all.filter((x) => x.level <= level).length;
+  $('count').textContent = lang ? `${on} of the app's 53 tweaks turned on` : `${on} dos 53 ajustes do programa ligados`;
+  $('board').replaceChildren(...all.map((x) => {
+    const li = document.createElement('li');
+    li.textContent = x.name[lang];
+    li.className = x.level <= level ? 'on' : '';
+    return li;
+  }));
+}
+function setLang(n) {
+  lang = n;
+  document.documentElement.lang = n ? 'en' : 'pt-BR';
+  for (const [e, ...t] of texts) e.innerHTML = t[n];
+  for (const [e, src, alt] of images) { e.src = src[n]; e.alt = alt[n]; }
+  $('pt').setAttribute('aria-pressed', !n);
+  $('en').setAttribute('aria-pressed', !!n);
+  board();
+}
+$('pick').onchange = board;
+$('pt').onclick = () => setLang(0);
+$('en').onclick = () => setLang(1);
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('cmd').textContent); } catch { getSelection().selectAllChildren($('cmd')); return; }
+  $('copy').textContent = lang ? 'Copied' : 'Copiado';
+  setTimeout(() => { $('copy').textContent = lang ? 'Copy' : 'Copiar'; }, 1800);
+};
+setLang(/^pt/i.test(navigator.language) ? 0 : 1);
+</script>
+</body>
+</html>

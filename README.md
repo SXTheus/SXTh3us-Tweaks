@@ -6,6 +6,8 @@
 
 Deixa o **Windows 11** leve, rápido e do seu jeito, e guarda o que mudou para você poder voltar. Um programa só, sem instalador, em português e inglês.
 
+**[Conheça o site](https://sxtheus.github.io/SXTh3us-Tweaks/)**
+
 *Makes Windows 11 light and fast, and saves what it changed so you can go back. Single file, no installer, in Portuguese and English.*
 
 ![Tela inicial, com os níveis Seguro, Equilibrado e Ultra](docs/inicio.png)
