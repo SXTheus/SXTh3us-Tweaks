@@ -8,7 +8,7 @@ Pós-formatação para **Windows 11**: Windows limpo, sem telemetria e ajustado 
 |---|---|
 | `SXTh3us-Tweaks.ps1` | O painel: ajustes, limpeza, saúde do PC, instalador de apps e tema. Roda em qualquer Windows 11. |
 | `SXTh3us-Tweaks.cmd` | Abre o painel com dois cliques (fica na mesma pasta do `.ps1`). |
-| `Autounattend/autounattend.xml` | Instalação do Windows sem perguntas, já sem bloatware e sem telemetria. |
+| `autounattend/autounattend.xml` | Instalação do Windows sem perguntas, já sem bloatware e sem telemetria. |
 
 > [!WARNING]
 > Mexe em configurações do sistema. Antes de aplicar, o painel cria um ponto de restauração e guarda o valor anterior de cada ajuste para o **Desfazer ajustes**. Cada item tem uma **tag de risco** e um botão **Detalhes técnicos** que mostra exatamente o que ele muda. Use por sua conta e risco.
@@ -189,7 +189,7 @@ O que mais pesa no desempenho não é registro:
 ```
 SXTh3us-Tweaks.ps1          painel (UTF-8 sem BOM, exigido pelo irm | iex)
 SXTh3us-Tweaks.cmd          abre o painel com dois cliques
-Autounattend/
+autounattend/
 └── autounattend.xml        instalação automática do Windows 11
 docs/preview.png            print da interface
 README.md

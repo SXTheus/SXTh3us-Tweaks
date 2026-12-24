@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SXTh3us Tweaks</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar" data-tauri-drag-region>
+  <svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="2" width="18" height="7" rx="3.5"/><circle cx="15.5" cy="5.5" r="2"/><rect x="1" y="11" width="18" height="7" rx="3.5"/><circle cx="4.500" cy="14.5" r="2"/></svg>
+  <span class="name" data-tauri-drag-region>SXTh3us <span data-tauri-drag-region>Tweaks</span></span>
+  <span class="build" id="build" data-tauri-drag-region></span>
+  <div class="lang" role="group" aria-label="Idioma / Language">
+    <button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button>
+  </div>
+  <div class="win">
+    <button type="button" id="min" data-label="min"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+    <button type="button" id="max" data-label="max"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
+    <button type="button" id="close" data-label="close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+  </div>
+</header>
+<nav id="nav"></nav>
+<main id="main" tabindex="-1"></main>
+<footer id="bar" hidden></footer>
+<dialog id="dialog"></dialog>
+<p id="toast" role="status"></p>
+<script src="data.js"></script>
+<script src="color.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

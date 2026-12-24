@@ -1,0 +1,263 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod apps;
+mod clean;
+mod dns;
+mod hardware;
+mod health;
+mod journal;
+mod look;
+mod reg;
+mod system;
+mod tweaks;
+mod worker;
+
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::os::windows::process::CommandExt;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
+use windows::core::{w, HSTRING, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, WAIT_TIMEOUT};
+use windows::Win32::System::Threading::WaitForSingleObject;
+use windows::Win32::UI::Shell::{ShellExecuteExW, ShellExecuteW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
+
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+#[derive(Serialize)]
+struct Status {
+    tweaks: HashMap<String, tweaks::State>,
+    /// (ajuste, quando foi aplicado), do mais novo para o mais antigo
+    undo: Vec<(String, u64)>,
+    /// quando o Windows ligou (ms)
+    boot: u64,
+}
+
+#[tauri::command(async)]
+fn hardware() -> hardware::Hardware {
+    hardware::read()
+}
+
+#[tauri::command(async)]
+fn status() -> Result<Status, String> {
+    let e = tweaks::Engine::new(system::current_sid()?);
+    let tweaks = e.ids().map(|i| (i.clone(), e.state(i))).collect();
+    Ok(Status { tweaks, undo: worker::undoable(), boot: now_ms().saturating_sub(system::uptime_ms()) })
+}
+
+#[tauri::command(async)]
+fn installed() -> HashMap<String, &'static str> {
+    apps::installed()
+}
+
+#[tauri::command(async)]
+fn removable() -> Result<Vec<String>, String> {
+    apps::removable_here()
+}
+
+#[tauri::command(async)]
+fn clean_sizes() -> HashMap<&'static str, Option<u64>> {
+    clean::measure()
+}
+
+/// Abre a pagina oficial de um programa do catalogo (nunca um endereco vindo da tela).
+#[tauri::command(async)]
+fn open_page(id: String) -> Result<(), String> {
+    let url = apps::page(&id).ok_or("programa sem pagina")?;
+    shell_open(&url)
+}
+
+#[tauri::command(async)]
+fn health_scan() -> Vec<health::Check> {
+    health::scan()
+}
+
+#[tauri::command(async)]
+fn dns_test() -> Vec<dns::Row> {
+    dns::test()
+}
+
+/// Telas do Windows que o app pode abrir.
+#[tauri::command(async)]
+fn open_settings(id: String) -> Result<(), String> {
+    let uri = match id.as_str() {
+        "antivirus" => "windowsdefender://threat",
+        "display" => "ms-settings:display-advanced",
+        "update" => "ms-settings:windowsupdate",
+        "startup" => "ms-settings:startupapps",
+        "colors" => "ms-settings:colors",
+        _ => return Err("tela desconhecida".into()),
+    };
+    shell_open(uri)
+}
+
+fn shell_open(target: &str) -> Result<(), String> {
+    let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL) };
+    if r.0 as usize > 32 { Ok(()) } else { Err("o Windows nao conseguiu abrir".into()) }
+}
+
+#[tauri::command(async)]
+fn explorer() {
+    restart_explorer();
+}
+
+#[tauri::command(async)]
+fn look() -> look::Look {
+    look::read()
+}
+
+#[tauri::command(async)]
+fn look_dark(on: bool) -> Result<(), String> {
+    look::set_dark(on)
+}
+
+#[tauri::command(async)]
+fn look_transparency(on: bool) -> Result<(), String> {
+    look::set_transparency(on)
+}
+
+#[tauri::command(async)]
+fn look_accent(color: String, bar: bool, title: bool) -> Result<(), String> {
+    look::set_accent(&color, bar, title)
+}
+
+#[tauri::command(async)]
+fn look_wallpaper(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(png) => look::set_wallpaper(png),
+        _ => Err("imagem invalida".into()),
+    }
+}
+
+#[tauri::command(async)]
+fn look_undo() -> Result<(), String> {
+    look::undo()
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+struct Busy;
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Executa uma operacao. Emite "progress" a cada passo e devolve a linha final ou {"cancelled": true}.
+#[tauri::command(async)]
+fn run(app: AppHandle, op: String, ids: Vec<String>, restore: bool) -> Result<Value, String> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("ja existe uma operacao em andamento".into());
+    }
+    let _busy = Busy;
+    let admin: Vec<String> = if op == "clean" { ids.iter().filter(|i| clean::needs_admin(i)).cloned().collect() } else { ids.clone() };
+    let mut end = serde_json::json!({ "end": true, "reboot": false, "explorer": false });
+    if op != "clean" || !admin.is_empty() {
+        end = elevate(&app, &op, &admin, restore)?;
+        if end["cancelled"] == true {
+            return Ok(end);
+        }
+    }
+    if op == "clean" {
+        for id in &ids {
+            let _ = app.emit("progress", serde_json::json!({ "now": id }));
+            let c = clean::clean_user(id);
+            let st = if c.open.is_empty() { "ok" } else { "partial" };
+            let _ = app.emit("progress", serde_json::json!({ "id": id, "st": st, "freed": c.freed, "open": c.open }));
+        }
+    }
+    if end["explorer"] == true {
+        restart_explorer();
+    }
+    Ok(end)
+}
+
+fn elevate
+(app: &AppHandle, op: &str, ids: &[String], restore: bool) -> Result<Value, String> {
+    let safe = |s: &str| {
+        let s = s.strip_prefix('-').unwrap_or(s);
+        !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric())
+    };
+    if !worker::OPS.contains(&op) || !ids.iter().all(|i| safe(i)) {
+        return Err("pedido invalido".into());
+    }
+    let run = now_ms().to_string();
+    let ids = if ids.is_empty() { "-".to_string() } else { ids.join(",") };
+    let args = HSTRING::from(format!("--worker {op} {run} {} {} {ids}", system::current_sid()?, u8::from(restore)));
+    let exe = HSTRING::from(std::env::current_exe().map_err(|e| e.to_string())?.as_os_str());
+    let log = worker::log_path(&run)?;
+    unsafe {
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOCLOSEPROCESS,
+            lpVerb: w!("runas"),
+            lpFile: PCWSTR(exe.as_ptr()),
+            lpParameters: PCWSTR(args.as_ptr()),
+            nShow: SW_HIDE.0,
+            ..Default::default()
+        };
+        if let Err(e) = ShellExecuteExW(&mut info) {
+            return if e.code() == ERROR_CANCELLED.to_hresult() { Ok(serde_json::json!({ "cancelled": true })) } else { Err(e.message()) };
+        }
+        let mut sent = 0;
+        let end = loop {
+            let alive = WaitForSingleObject(info.hProcess, 150) == WAIT_TIMEOUT;
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            // so linhas completas; a ultima pode estar sendo escrita
+            let whole = text.rfind('\n').map_or("", |i| &text[..i]);
+            let lines: Vec<&str> = whole.lines().collect();
+            let mut end = None;
+            for l in lines.iter().skip(sent) {
+                let v: Value = serde_json::from_str(l).unwrap_or_default();
+                if v["end"] == true {
+                    end = Some(v);
+                } else {
+                    let _ = app.emit("progress", v);
+                }
+            }
+            sent = lines.len();
+            if end.is_some() || !alive {
+                break end;
+            }
+        };
+        let _ = CloseHandle(info.hProcess);
+        end.ok_or_else(|| "a parte de administrador fechou antes de terminar".into())
+    }
+}
+
+/// Feito aqui (sem administrador) para o Explorer nao voltar elevado.
+fn restart_explorer() {
+    let _ = system::run("taskkill.exe", &["/f", "/im", "explorer.exe"]);
+    for _ in 0..16 {
+        std::thread::sleep(Duration::from_millis(250));
+        if system::process_running("explorer.exe") {
+            return;
+        }
+    }
+    if let Some(windir) = system::system_dir().parent() {
+        let _ = Command::new(windir.join("explorer.exe")).creation_flags(0x0800_0000).spawn();
+    }
+}
+
+#[tauri::command(async)]
+fn reboot() -> Result<(), String> {
+    system::run("shutdown.exe", &["/r", "/t", "3"]).map(drop)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--worker") {
+        std::process::exit(worker::main(&args[1..]));
+    }
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, open_page, run, reboot])
+        .run(tauri::generate_context!())
+        .expect("nao foi possivel abrir a janela");
+}

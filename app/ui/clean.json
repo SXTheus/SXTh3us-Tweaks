@@ -1,0 +1,19 @@
+[
+  {"id":"Temp","grp":"win","rec":true,"title":["Arquivos temporários","Temporary files"],"desc":["Temp do usuário e do Windows. Arquivos em uso ficam.","User and Windows Temp. Files in use are kept."]},
+  {"id":"Recycle","grp":"win","rec":false,"title":["Lixeira","Recycle Bin"],"desc":["Esvazia a Lixeira de todos os discos. Confira antes se não tem nada seu lá.","Empties the Recycle Bin on all drives. Check first that nothing in it is needed."]},
+  {"id":"WuCache","grp":"win","rec":true,"title":["Downloads do Windows Update","Windows Update downloads"],"desc":["Instaladores de atualizações já aplicadas.","Installers of updates already applied."]},
+  {"id":"DeliveryOpt","grp":"win","rec":true,"title":["Otimização de Entrega","Delivery Optimization"],"desc":["Cache de atualizações compartilhadas.","Shared updates cache."]},
+  {"id":"Prefetch","grp":"win","rec":true,"title":["Prefetch","Prefetch"],"desc":["Arquivos de pré-carregamento de programas. O Windows recria sozinho.","Program preload files. Windows rebuilds them on its own."]},
+  {"id":"Shaders","grp":"win","rec":true,"title":["Cache de shaders","Shader cache"],"desc":["DirectX, NVIDIA e AMD. Os jogos recompilam os shaders na próxima abertura.","DirectX, NVIDIA and AMD. Games recompile shaders on next launch."]},
+  {"id":"Thumbs","grp":"win","rec":true,"title":["Miniaturas","Thumbnails"],"desc":["Cache de miniaturas do Explorador. Recriado sozinho.","Explorer thumbnail cache. Rebuilt automatically."]},
+  {"id":"ErrorReports","grp":"win","rec":true,"title":["Relatórios de erro","Error reports"],"desc":["Relatórios de travamento já enviados ou na fila.","Crash reports already sent or queued."]},
+  {"id":"Dumps","grp":"win","rec":true,"title":["Despejos de memória","Memory dumps"],"desc":["Arquivos de tela azul e de apps que travaram.","Blue screen and app crash files."]},
+  {"id":"Logs","grp":"win","rec":true,"title":["Logs do sistema","System logs"],"desc":["Logs de instalação e manutenção do Windows. Logs em uso ficam.","Windows setup and maintenance logs. Logs in use are kept."]},
+  {"id":"Components","grp":"win","rec":true,"title":["Componentes antigos do Windows","Old Windows components"],"desc":["DISM: remove versões substituídas por atualizações. Leva alguns minutos.","DISM: removes versions superseded by updates. Takes a few minutes."]},
+  {"id":"OldDrivers","grp":"win","rec":false,"title":["Drivers antigos","Old drivers"],"desc":["Versões antigas de drivers guardadas no DriverStore. Drivers em uso nunca saem; depois disso não dá para \"Reverter driver\".","Old driver versions kept in the DriverStore. Drivers in use never go; afterwards \"Roll back driver\" is not possible."]},
+  {"id":"WindowsOld","grp":"win","rec":false,"title":["Windows.old e arquivos de upgrade","Windows.old and upgrade files"],"desc":["Instalação anterior do Windows. Depois de apagar, não dá para voltar à versão anterior.","Previous Windows installation. Once deleted, you cannot go back to the previous version."]},
+  {"id":"BrCache","grp":"browser","rec":true,"title":["Cache dos navegadores","Browser cache"],"desc":["Imagens e arquivos de sites. Você continua logado em tudo.","Site images and files. You stay signed in everywhere."]},
+  {"id":"BrCookies","grp":"browser","rec":false,"title":["Cookies","Cookies"],"desc":["Sai da conta em todos os sites.","Signs you out of every site."]},
+  {"id":"BrHistory","grp":"browser","rec":false,"title":["Histórico","History"],"desc":["Sites visitados e sugestões da barra de endereço. Favoritos e senhas ficam (no Firefox, o histórico também fica).","Visited sites and address bar suggestions. Bookmarks and passwords stay (in Firefox, history stays too)."]},
+  {"id":"BrSession","grp":"browser","rec":false,"title":["Sessão","Session"],"desc":["Abas abertas da última vez (não reabrem).","Tabs from last time (they will not reopen)."]}
+]

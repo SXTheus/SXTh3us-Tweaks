@@ -1,0 +1,311 @@
+//! Parte que roda como administrador: o mesmo .exe chamado com --worker.
+//! O andamento sai em <Program Files>\SXTh3us\log\<run>.jsonl, que a janela acompanha.
+
+use crate::journal::{Journal, Line};
+use crate::tweaks::{Engine, State};
+use crate::{apps, clean, dns, health, reg, system as sys};
+use serde_json::{json, Value};
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub const OPS: [&str; 7] = ["apply", "undo", "clean", "install", "remove", "fix", "tool"];
+
+fn undo_files() -> Vec<PathBuf> {
+    let Ok(dir) = sys::data_dir() else { return vec![] };
+    let mut v: Vec<PathBuf> = fs::read_dir(dir.join("undo"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+        .collect();
+    v.sort();
+    v
+}
+
+/// A ultima linha pode estar cortada se o PC desligou no meio: nesse caso a mudanca nem aconteceu.
+fn read_lines(f: &Path) -> Vec<Line> {
+    fs::read_to_string(f).unwrap_or_default().lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+}
+
+/// O que da para desfazer: (ajuste, quando foi aplicado em ms), do mais novo para o mais antigo.
+pub fn undoable() -> Vec<(String, u64)> {
+    let mut out: Vec<(String, u64)> = vec![];
+    for f in undo_files().iter().rev() {
+        let when = f.file_stem().and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(0);
+        for l in read_lines(f) {
+            if !out.iter().any(|o| o.0 == l.id) {
+                out.push((l.id, when));
+            }
+        }
+    }
+    out
+}
+
+pub fn log_path(run: &str) -> Result<PathBuf, String> {
+    Ok(sys::data_dir()?.join("log").join(format!("{run}.jsonl")))
+}
+
+struct Log(File);
+impl Log {
+    fn send(&mut self, v: Value) {
+        let _ = self.0.write_all(format!("{v}\n").as_bytes());
+    }
+}
+
+#[derive(Default)]
+struct End {
+    reboot: bool,
+    explorer: bool,
+}
+
+/// --worker <operacao> <run> <sid> <ponto de restauracao 0|1> <ids separados por virgula, ou ->
+pub fn main(args: &[String]) -> i32 {
+    match start(args) {
+        Ok(()) => 0,
+        Err(_) => 2,
+    }
+}
+
+fn start(args: &[String]) -> Result<(), String> {
+    let [op, run, sid, restore, ids] = args else { return Err("argumentos".into()) };
+    let run_ok = !run.is_empty() && run.len() < 20 && run.bytes().all(|b| b.is_ascii_digit());
+    let sid_ok = sid.starts_with("S-1-") && sid.bytes().all(|b| b.is_ascii_digit() || b == b'-' || b == b'S');
+    if !OPS.contains(&op.as_str()) || !run_ok || !sid_ok || !reg::exists(&format!("HKU\\{sid}\\Software")) {
+        return Err("argumentos".into());
+    }
+    let dir = sys::data_dir()?;
+    for d in ["undo", "log"] {
+        fs::create_dir_all(dir.join(d)).map_err(|e| e.to_string())?;
+    }
+    let mut log = Log(File::options().create_new(true).append(true).open(log_path(run)?).map_err(|e| e.to_string())?);
+    let ids: Vec<&str> = ids.split(',').filter(|i| *i != "-").collect();
+    let journal = dir.join("undo").join(format!("{run}.jsonl"));
+    let end = match op.as_str() {
+        "apply" => apply(&Engine::new(sid.clone()), &mut log, &journal, restore == "1", ids),
+        "undo" => undo(&Engine::new(sid.clone()), &mut log, &ids),
+        "clean" => clean_all(&mut log, &ids),
+        "install" => install(&mut log, &ids, sid),
+        "remove" => remove(&mut log, &journal, &ids, sid),
+        "fix" => fix(&mut log, &journal, &ids),
+        _ => tools(&mut log, &journal, &ids),
+    };
+    match end {
+        Ok(e) => log.send(json!({ "end": true, "reboot": e.reboot, "explorer": e.explorer })),
+        Err(e) => log.send(json!({ "end": true, "error": e, "reboot": false, "explorer": false })),
+    }
+    Ok(())
+}
+
+fn failed(id: &str, msg: String) -> Value {
+    json!({ "id": id, "st": "error", "msg": msg })
+}
+
+/// A compressao de memoria precisa do SysMain ligado, entao vai antes; otimizar o disco vai por ultimo.
+fn rank(id: &str) -> u8 {
+    match id {
+        "MemCompression" => 0,
+        "OptimizeDrive" => 2,
+        _ => 1,
+    }
+}
+
+fn open_journal(file: &Path) -> Result<Journal, String> {
+    Journal::create(file).map_err(|e| e.to_string())
+}
+
+fn close_journal(j: Journal, file: &Path) {
+    let empty = j.is_empty();
+    drop(j);
+    if empty {
+        let _ = fs::remove_file(file);
+    }
+}
+
+/// "Ads" liga o ajuste; "-Ads" desfaz. Assim uma revisao so pede administrador uma vez.
+fn apply(e: &Engine, log: &mut Log, file: &Path, restore: bool, mut ids: Vec<&str>) -> Result<End, String> {
+    let back: Vec<&str> = ids.iter().filter_map(|i| i.strip_prefix('-')).collect();
+    ids.retain(|i| e.def(i).is_some());
+    ids.sort_by_key(|i| rank(i));
+    if restore {
+        log.send(json!({ "now": "restore" }));
+        match restore_point() {
+            Ok(()) => log.send(json!({ "id": "restore", "st": "ok" })),
+            Err(m) => log.send(failed("restore", m)),
+        }
+    }
+    let mut end = if back.is_empty() { End::default() } else { undo(e, log, &back)? };
+    let mut j = open_journal(file)?;
+    for id in ids {
+        log.send(json!({ "now": id }));
+        let line = match e.state(id) {
+            State::On => json!({ "id": id, "st": "already" }),
+            State::Na => json!({ "id": id, "st": "na" }),
+            _ => {
+                j.id = id.into();
+                match e.apply(id, &mut j) {
+                    Ok(done) => {
+                        end.reboot |= done.reboot;
+                        end.explorer |= e.def(id).is_some_and(|d| d.explorer);
+                        let partial = done.kept > 0 || (!done.reboot && e.state(id) == State::Off);
+                        json!({ "id": id, "st": if partial { "partial" } else { "ok" }, "reboot": done.reboot })
+                    }
+                    Err(m) => failed(id, m),
+                }
+            }
+        };
+        log.send(line);
+    }
+    close_journal(j, file);
+    Ok(end)
+}
+
+/// Sem ids, desfaz tudo; com ids, so aqueles ajustes. Sempre do mais novo para o mais antigo.
+fn undo(e: &Engine, log: &mut Log, ids: &[&str]) -> Result<End, String> {
+    let mut end = End::default();
+    let mut errors: Vec<(String, String)> = vec![];
+    let mut touched: Vec<String> = vec![];
+    for f in undo_files().iter().rev() {
+        let lines = read_lines(f);
+        let mut keep = vec![];
+        for l in lines.iter().rev() {
+            if !ids.is_empty() && !ids.contains(&l.id.as_str()) {
+                keep.push(l);
+                continue;
+            }
+            if !touched.contains(&l.id) {
+                log.send(json!({ "now": l.id }));
+                touched.push(l.id.clone());
+            }
+            if let Err(m) = e.undo(&l.undo) {
+                // o que falhou continua no diario, para tentar de novo
+                keep.push(l);
+                errors.push((l.id.clone(), m));
+            }
+            end.reboot |= e.def(&l.id).is_some_and(|d| d.reboot);
+            end.explorer |= e.def(&l.id).is_some_and(|d| d.explorer);
+        }
+        if keep.len() == lines.len() {
+            continue;
+        }
+        keep.reverse();
+        let left: String = keep.iter().filter_map(|l| serde_json::to_string(l).ok()).map(|l| l + "\n").collect();
+        if left.is_empty() {
+            fs::rename(f, f.with_extension("done")).map_err(|e| e.to_string())?;
+        } else {
+            // troca de uma vez so, para nunca ficar um diario pela metade
+            let tmp = f.with_extension("tmp");
+            fs::write(&tmp, left).and_then(|_| fs::rename(&tmp, f)).map_err(|e| e.to_string())?;
+        }
+    }
+    for id in &touched {
+        match errors.iter().find(|x| x.0 == *id) {
+            Some((_, m)) => log.send(failed(id, m.clone())),
+            None => log.send(json!({ "id": id, "st": "undone" })),
+        }
+    }
+    e.refresh_after_undo();
+    Ok(end)
+}
+
+fn clean_all(log: &mut Log, ids: &[&str]) -> Result<End, String> {
+    for id in ids.iter().filter(|i| clean::ADMIN_IDS.contains(i)) {
+        log.send(json!({ "now": id }));
+        match clean::clean_admin(id) {
+            Ok(freed) => log.send(json!({ "id": id, "st": "ok", "freed": freed })),
+            Err(m) => log.send(failed(id, m)),
+        }
+    }
+    Ok(End::default())
+}
+
+fn install(log: &mut Log, ids: &[&str], sid: &str) -> Result<End, String> {
+    let winget = apps::winget()?;
+    let lang = reg::read_text(&format!("HKU\\{sid}\\Control Panel\\International"), "LocaleName").unwrap_or_default();
+    let mut end = End::default();
+    for id in ids {
+        log.send(json!({ "now": id }));
+        match apps::install(id, &winget, lang.starts_with("pt")) {
+            Ok((already, reboot)) => {
+                end.reboot |= reboot;
+                log.send(json!({ "id": id, "st": if already { "already" } else { "ok" }, "reboot": reboot }));
+            }
+            Err(m) => log.send(failed(id, m)),
+        }
+    }
+    Ok(end)
+}
+
+fn remove(log: &mut Log, file: &Path, ids: &[&str], sid: &str) -> Result<End, String> {
+    let mut j = open_journal(file)?;
+    for id in ids {
+        log.send(json!({ "now": id }));
+        j.id = (*id).into();
+        match apps::remove(id, sid, &mut j) {
+            Ok(()) => log.send(json!({ "id": id, "st": "ok" })),
+            Err(m) => log.send(failed(id, m)),
+        }
+    }
+    close_journal(j, file);
+    Ok(End { reboot: false, explorer: ids.contains(&"OneDrive") })
+}
+
+fn fix(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
+    let mut j = open_journal(file)?;
+    let mut end = End::default();
+    for id in ids {
+        log.send(json!({ "now": id }));
+        j.id = format!("fix{id}");
+        match health::fix(id, &mut j) {
+            Ok(reboot) => {
+                end.reboot |= reboot;
+                log.send(json!({ "id": id, "st": "ok", "reboot": reboot }));
+            }
+            Err(m) => log.send(failed(id, m)),
+        }
+    }
+    close_journal(j, file);
+    Ok(end)
+}
+
+fn tools(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
+    let mut j = open_journal(file)?;
+    let mut end = End::default();
+    for id in ids {
+        log.send(json!({ "now": id }));
+        let r = match *id {
+            "RestorePoint" => restore_point(),
+            // 3010 = consertou e precisa reiniciar
+            "RepairImage" => sys::run_any("dism.exe", &["/Online", "/Cleanup-Image", "/RestoreHealth"], &[0, 3010]).map(|c| end.reboot |= c == 3010),
+            "RepairFiles" => sys::run_any("sfc.exe", &["/scannow"], &[0]).map(drop),
+            _ => {
+                j.id = "Dns".into();
+                dns::apply(id, &mut j)
+            }
+        };
+        match r {
+            Ok(()) => log.send(json!({ "id": id, "st": "ok" })),
+            Err(m) => log.send(failed(id, m)),
+        }
+    }
+    close_journal(j, file);
+    Ok(end)
+}
+
+fn restore_point() -> Result<(), String> {
+    const KEY: &str = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore";
+    const NAME: &str = "SystemRestorePointCreationFrequency";
+    // sem isso o Windows ignora o pedido se ja houve um ponto nas ultimas 24 horas
+    let old = reg::read(KEY, NAME);
+    reg::set_plain(KEY, NAME, &reg::dword(0))?;
+    let r = sys::powershell(
+        "Enable-ComputerRestore -Drive ($env:SystemDrive + '\\'); Checkpoint-Computer -Description 'SXTh3us Tweaks' -RestorePointType MODIFY_SETTINGS",
+        "",
+    );
+    match old {
+        Some(v) => reg::set_plain(KEY, NAME, &v)?,
+        None => reg::restore(KEY, NAME, &None)?,
+    }
+    r.map(drop)
+}
