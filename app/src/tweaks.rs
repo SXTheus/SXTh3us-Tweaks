@@ -341,9 +341,10 @@ fn power_plan_ok() -> bool {
     let Ok(g) = sys::active_scheme() else { return false };
     let laptop = hardware::has_battery();
     let zero = |s| sys::power_value(&g, s).is_none_or(|v| v == 0);
+    let full = || sys::CPU_FULL.iter().all(|(s, want)| sys::power_value(&g, s).is_none_or(|v| v == *want));
     zero(&sys::SCREEN_OFF)
         && zero(&sys::SLEEP)
-        && (laptop || (!hibernate_on() && (g == sys::HIGH_PERFORMANCE || dual_ccd_x3d(&hardware::cpu()))))
+        && (laptop || (!hibernate_on() && ((g == sys::HIGH_PERFORMANCE && full()) || dual_ccd_x3d(&hardware::cpu()))))
 }
 
 fn power_plan(j: &mut Journal) -> Result<(), String> {
@@ -361,6 +362,9 @@ fn power_plan(j: &mut Journal) -> Result<(), String> {
             g = sys::active_scheme()?;
         }
         sys::set_power(j, &g, &sys::CORE_PARKING_MIN, 100)?;
+        for (s, v) in &sys::CPU_FULL {
+            sys::set_power(j, &g, s, *v)?;
+        }
     }
     for s in [sys::SCREEN_OFF, sys::SLEEP, sys::HIBERNATE_AFTER, sys::DISK_OFF, sys::USB_SUSPEND, sys::PCIE_ASPM] {
         sys::set_power(j, &g, &s, 0)?;

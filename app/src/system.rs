@@ -306,6 +306,39 @@ pub const HIBERNATE_AFTER: Setting = s(0x238c9fa8_0aad_41ed_83f4_97be242c8f20, 0
 pub const DISK_OFF: Setting = s(0x0012ee47_9041_4b5d_9b77_535fba8b1442, 0x6738e2c4_e8a5_4a42_b16a_e040e769756e);
 pub const POWER_SAVER: GUID = GUID::from_u128(0xa1841308_3541_4fab_bc81_f71556f20b4a);
 pub const CPU_MAX: Setting = s(0x54533251_82be_4824_96c1_47b60b740d00, 0xbc5038f7_23e0_4960_96da_33abaf5935ec);
+/// CPU sempre pronta: frequencia e turbo no maximo, nenhum nucleo estacionado.
+/// GUIDs seguidos sao a mesma opcao para as outras classes de nucleo dos processadores hibridos.
+pub const CPU_FULL: [(Setting, u32); 20] = [
+    (CPU_MAX, 100),
+    (s(CPU, 0xbc5038f7_23e0_4960_96da_33abaf5935ed), 100),
+    (s(CPU, 0xbc5038f7_23e0_4960_96da_33abaf5935ee), 100),
+    // frequencia minima
+    (s(CPU, 0x893dee8e_2bef_41e0_89c6_b55d0929964c), 100),
+    (s(CPU, 0x893dee8e_2bef_41e0_89c6_b55d0929964d), 100),
+    (s(CPU, 0x893dee8e_2bef_41e0_89c6_b55d0929964e), 100),
+    // limite de frequencia em MHz: 0 = sem limite
+    (s(CPU, 0x75b0ae3f_bce0_45a7_8c89_c9611c25e100), 0),
+    (s(CPU, 0x75b0ae3f_bce0_45a7_8c89_c9611c25e101), 0),
+    (s(CPU, 0x75b0ae3f_bce0_45a7_8c89_c9611c25e102), 0),
+    // preferencia entre desempenho (0) e economia (100)
+    (s(CPU, 0x36687f9e_e3a5_4dbf_b1dc_15eb381c6863), 0),
+    (s(CPU, 0x36687f9e_e3a5_4dbf_b1dc_15eb381c6864), 0),
+    (s(CPU, 0x36687f9e_e3a5_4dbf_b1dc_15eb381c6865), 0),
+    // nucleos acordados: minimo da segunda classe e maximo das duas
+    (s(CPU, 0x0cc5b647_c1df_4637_891a_dec35c318584), 100),
+    (s(CPU, 0xea062031_0e34_4ff1_9b6d_eb1059334028), 100),
+    (s(CPU, 0xea062031_0e34_4ff1_9b6d_eb1059334029), 100),
+    // turbo: modo agressivo e politica
+    (s(CPU, 0xbe337238_0d82_4146_a960_4f3749d470c7), 2),
+    (s(CPU, 0x45bcc044_d885_43e2_8605_ee0ec6e96b59), 100),
+    // o processador escolhe a propria frequencia, mais rapido que o Windows
+    (s(CPU, 0x8baa4a8a_14c6_4451_8e8b_14bdbd197537), 1),
+    // ventoinha antes de baixar a frequencia
+    (s(CPU, 0x94d3a615_a899_4ac5_ae2b_e4d8f634367f), 1),
+    // descanso continua ligado: sem ele a CPU esquenta e perde turbo
+    (s(CPU, 0x5d76a2ca_e8c0_402f_a133_2158492d58ad), 0),
+];
+const CPU: u128 = 0x54533251_82be_4824_96c1_47b60b740d00;
 pub const CORE_PARKING_MIN: Setting = s(0x54533251_82be_4824_96c1_47b60b740d00, 0x0cc5b647_c1df_4637_891a_dec35c318583);
 pub const USB_SUSPEND: Setting = s(0x2a737441_1930_4402_8d77_b2bebba308a3, 0x48e6b7a6_50f5_4782_a5d4_53bb8f07e226);
 pub const PCIE_ASPM: Setting = s(0x501a4d13_42af_4429_9fd1_a8218c268e20, 0xee12f906_d277_404b_b6da_e5fa1a576df5);
