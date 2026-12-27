@@ -4,6 +4,7 @@
 const ICONS = {
   home: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   tweaks: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.600"/><circle cx="8" cy="16" r="2.600"/>',
+  startup: '<path d="M12 4v7"/><path d="M7.500 6.600a7.500 7.500 0 1 0 9 0"/>',
   apps: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><path d="M16.750 13.500v6.500M13.500 16.750H20"/>',
   clean: '<path d="M5 7h14M10 4h4M7 7l1 12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-12M10.500 11v5M13.500 11v5"/>',
   health: '<path d="M3 12h4l2.500-6 4 12 2.500-6h5"/>',
@@ -18,6 +19,7 @@ const PAGES = {
   home: ['Início', 'Home'],
   tweaks: ['Ajustes', 'Tweaks'],
   apps: ['Aplicativos', 'Apps'],
+  startup: ['Inicialização', 'Startup'],
   clean: ['Limpeza', 'Cleanup'],
   health: ['Saúde do PC', 'PC health'],
   look: ['Aparência', 'Appearance'],
@@ -34,14 +36,14 @@ const PROFILES = {
     icon: '<path d="M12 3 5 6v5.500c0 4.300 2.900 7.800 7 9.500 4.100-1.700 7-5.200 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>',
     who: ['Para mexer o mínimo', 'For the lightest touch'],
     what: ['Tira telemetria e anúncios e dá prioridade ao jogo. Nada do que você usa muda.', 'Removes telemetry and ads and gives games priority. Nothing you use changes.'],
-    items: ['GameMode', 'WindowedGames', 'ForegroundBoost', 'Ads', 'DeliveryOpt', 'Telemetry', 'TelemetryTasks', 'SvcTelemetry', 'EdgeTelemetry', 'ChromeTelemetry', 'BraveTelemetry', 'FirefoxTelemetry', 'OfficeTelemetry', 'DevTelemetry', 'NvidiaTelemetry'],
+    items: ['GameMode', 'WindowedGames', 'Ads', 'DeliveryOpt', 'Telemetry', 'TelemetryTasks', 'SvcTelemetry', 'EdgeTelemetry', 'ChromeTelemetry', 'BraveTelemetry', 'FirefoxTelemetry', 'OfficeTelemetry', 'DevTelemetry', 'NvidiaTelemetry'],
   },
   balanced: {
     name: ['Equilibrado', 'Balanced'],
     icon: ICONS.tweaks,
     who: ['Para jogar com conforto', 'For comfortable gaming'],
     what: ['O máximo de desempenho em jogos, sem mexer na aparência do Windows.', 'Top gaming performance without touching how Windows looks.'],
-    items: ['PowerPlan', 'PowerThrottling', 'Hags', 'Pagefile', 'SysMain', 'MemCompression', 'BackgroundApps', 'ErrorReporting', 'UsbHidPower', 'NicPower', 'WifiPower', 'GameBarOff', 'MouseAccel', 'StickyKeys', 'WindowsUx', 'EndTask', 'AiOff', 'Widgets', 'WebSearchOff', 'EdgeLite', 'BraveLite'],
+    items: ['PowerPlan', 'PowerThrottling', 'Hags', 'Pagefile', 'SysMain', 'MemCompression', 'BackgroundApps', 'UsbHidPower', 'NicPower', 'WifiPower', 'GameBarOff', 'MouseAccel', 'StickyKeys', 'WindowsUx', 'EndTask', 'AiOff', 'AppsAi', 'OfficeAi', 'EdgeAi', 'ChromeAi', 'Widgets', 'WebSearchOff', 'EdgeLite', 'BraveLite'],
   },
   ultra: {
     name: ['Ultra', 'Ultra'],
@@ -53,14 +55,39 @@ const PROFILES = {
 };
 
 const CATEGORIES = [
-  { id: 'perf', name: ['Desempenho', 'Performance'], items: ['PowerPlan', 'ForegroundBoost', 'PowerThrottling', 'Hags', 'Pagefile', 'SysMain', 'MemCompression', 'OptimizeDrive', 'BackgroundApps', 'SearchIndexOff', 'VisualFx', 'ErrorReporting', 'EdgeLite', 'BraveLite'] },
+  { id: 'perf', name: ['Desempenho', 'Performance'], items: ['PowerPlan', 'PowerThrottling', 'Hags', 'Pagefile', 'SysMain', 'MemCompression', 'OptimizeDrive', 'BackgroundApps', 'SearchIndexOff', 'VisualFx', 'EdgeLite', 'BraveLite'] },
   { id: 'games', name: ['Jogos e mouse', 'Games and mouse'], items: ['GameMode', 'GameBarOff', 'WindowedGames', 'MouseAccel', 'StickyKeys', 'UsbHidPower'] },
-  { id: 'clutter', name: ['Anúncios e IA', 'Ads and AI'], items: ['Ads', 'AiOff', 'Widgets', 'WebSearchOff'] },
+  { id: 'clutter', name: ['Anúncios e IA', 'Ads and AI'], items: ['Ads', 'AiOff', 'AppsAi', 'OfficeAi', 'EdgeAi', 'ChromeAi', 'Widgets', 'WebSearchOff'] },
   { id: 'privacy', name: ['Privacidade', 'Privacy'], items: ['Telemetry', 'TelemetryTasks', 'SvcTelemetry', 'Privacy', 'EdgeTelemetry', 'ChromeTelemetry', 'BraveTelemetry', 'FirefoxTelemetry', 'OfficeTelemetry', 'DevTelemetry', 'NvidiaTelemetry'] },
   { id: 'shell', name: ['Iniciar e Explorador', 'Start and Explorer'], items: ['StartClean', 'StartNoRecommended', 'TaskbarClean', 'TaskbarLeft', 'EndTask', 'WindowsUx', 'ExplorerThisPC', 'QuickAccessClean', 'FileExt', 'HiddenFiles', 'ClassicMenu', 'NotificationsOff'] },
   { id: 'net', name: ['Rede e atualizações', 'Network and updates'], items: ['NicPower', 'WifiPower', 'DeliveryOpt', 'WuDrivers', 'WuManual'] },
+  { id: 'use', name: ['Você usa?', 'Do you use it?'], items: ['UsePrinter', 'UseShare'] },
   { id: 'security', name: ['Segurança', 'Security'], items: ['Vbs'] },
 ];
+
+// o que cada ajuste melhora e o que custa: um simbolo e uma palavra
+const GAINS = {
+  fps: ['Jogos', 'Games', '<rect x="2.500" y="7" width="19" height="10.500" rx="5"/><path d="M7.500 10.500v3.500M5.800 12.200h3.500M15.500 11h.01M18 13.500h.01"/>'],
+  lat: ['Resposta', 'Response', '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>'],
+  cpu: ['Processador', 'Processor', '<rect x="6.500" y="6.500" width="11" height="11" rx="2"/><path d="M10 3v3.500M14 3v3.500M10 17.500V21M14 17.500V21M3 10h3.500M3 14h3.500M17.500 10H21M17.500 14H21"/>'],
+  ram: ['Memória', 'Memory', '<rect x="3" y="7" width="18" height="9" rx="1.500"/><path d="M7 10v3M11 10v3M15 10v3M6 16v2.500M10 16v2.500M14 16v2.500M18 16v2.500"/>'],
+  disk: ['Disco', 'Drive', '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="11" r="3.500"/><path d="M8 17h8"/>'],
+  net: ['Internet', 'Internet', '<path d="M4 10a12 12 0 0 1 16 0M7 13.300a7.500 7.500 0 0 1 10 0M10 16.500a3 3 0 0 1 4 0"/>'],
+  priv: ['Privacidade', 'Privacy', '<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+  secup: ['Segurança', 'Security', '<path d="M12 3 5 6v5.500c0 4.300 2.900 7.800 7 9.500 4.100-1.700 7-5.200 7-9.500V6z"/>'],
+  sec: ['Segurança', 'Security', '<path d="M12 3 5 6v5.500c0 4.300 2.900 7.800 7 9.500 4.100-1.700 7-5.200 7-9.500V6z"/>'],
+  clean: ['Menos distração', 'Fewer distractions', '<path d="M12 4v3M12 17v3M4 12h3M17 12h3"/><circle cx="12" cy="12" r="2.500"/>'],
+  hand: ['Praticidade', 'Convenience', '<path d="M5 12.500 10 17 19 7"/>'],
+  aim: ['Mira', 'Aim', '<circle cx="12" cy="12" r="7"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/>'],
+  stable: ['Estabilidade', 'Stability', '<path d="M4 18h16M6.500 18v-6M12 18V6M17.500 18v-9"/>'],
+  bat: ['Gasta energia', 'Uses power', '<rect x="3" y="8" width="15" height="8" rx="2"/><path d="M21 11v2M6 11v2"/>'],
+  heat: ['Esquenta mais', 'Runs warmer', '<path d="M12 13.500V5a2 2 0 0 0-4 0v8.500a4 4 0 1 0 4 0zM16 6h3M16 10h3"/>'],
+  func: ['Perde uma função', 'Loses a feature', '<circle cx="12" cy="12" r="8"/><path d="m6.500 6.500 11 11"/>'],
+  open: ['Abre mais devagar', 'Opens slower', '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>'],
+  notif: ['Menos avisos', 'Fewer alerts', '<path d="M6.500 16v-5a5.500 5.500 0 0 1 11 0v5l1.500 2H5zM10.500 20.500h3"/>'],
+  search: ['Busca mais lenta', 'Slower search', '<circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/>'],
+  look: ['Visual mais simples', 'Plainer look', '<rect x="4" y="5" width="16" height="12" rx="2"/><path d="M9 20h6"/>'],
+};
 
 // so entra se o PC atender
 const NEEDS = {
@@ -77,8 +104,8 @@ const APP_CATS = {
   driver: ['Placa de vídeo', 'Graphics card'],
   libs: ['Bibliotecas para jogos', 'Game libraries'],
 };
-const REMOVE_GROUPS = { ms: ['Microsoft', 'Microsoft'], xbox: ['Xbox', 'Xbox'], third: ['Outros programas', 'Other programs'] };
-const CLEAN_GROUPS = { win: ['Windows', 'Windows'], browser: ['Navegadores', 'Browsers'] };
+const REMOVE_GROUPS = { ms: ['Apps de fábrica da Microsoft', 'Built-in Microsoft apps'], xbox: ['Xbox', 'Xbox'], third: ['Apps que vieram junto', 'Apps that came along'] };
+const CLEAN_GROUPS = { win: ['Windows', 'Windows'], app: ['Cache dos programas', 'Program cache'], browser: ['Navegadores', 'Browsers'] };
 
 // saude: titulo, explicacao e o que o botao faz (fix = corrigir, tweak = ajuste, open = tela do Windows, page = tela do app)
 const HEALTH = {
@@ -98,7 +125,7 @@ const HEALTH = {
   Hosts: { t: ['Arquivo hosts bloqueia serviços da Microsoft', 'Hosts file blocks Microsoft services'], d: ['{0} linhas. Pode impedir atualizações, Loja e login no Xbox.', '{0} lines. May stop updates, Store and Xbox sign-in.'] },
   RebootPending: { t: ['O Windows está esperando reiniciar', 'Windows is waiting for a restart'], d: ['Uma atualização ou instalação termina quando o PC reiniciar.', 'An update or install finishes when the PC restarts.'] },
   Uptime: { t: ['Ligado há {0} dias', 'On for {0} days'], d: ['Reiniciar de vez em quando aplica atualizações e libera memória.', 'Restarting now and then applies updates and frees memory.'] },
-  Startup: { t: ['{0} programas abrem com o Windows', '{0} programs start with Windows'], d: ['Desligue os que você não usa sempre.', 'Turn off the ones you do not always use.'], act: 'open', to: 'startup' },
+  Startup: { t: ['{0} programas abrem com o Windows', '{0} programs start with Windows'], d: ['Desligue os que você não usa sempre.', 'Turn off the ones you do not always use.'], act: 'page', to: 'startup' },
   PagefileOff: { t: ['Memória virtual desligada', 'Virtual memory is off'], d: ['Jogos pesados podem fechar sem aviso.', 'Heavy games may close without warning.'], act: 'tweak', to: 'Pagefile' },
   PagefileSmall: { t: ['Memória virtual muito pequena', 'Virtual memory is too small'], d: ['Menos de 4 GB: jogos pesados podem fechar.', 'Less than 4 GB: heavy games may close.'], act: 'tweak', to: 'Pagefile' },
   PagefileOk: { t: ['Memória virtual ligada', 'Virtual memory is on'] },
@@ -136,6 +163,8 @@ const EXTRA_NAMES = {
   RepairFiles: ['Reparo dos arquivos do sistema', 'System files repair'],
   Dns: ['DNS', 'DNS'],
   DnsAuto: ['DNS automático', 'Automatic DNS'],
+  // sairam do app na 2.2: o nome fica para quem ainda tem no Historico
+  ForegroundBoost: ['Prioridade para o programa em uso', 'Priority for the program in use'], ErrorReporting: ['Relatório de Erros desligado', 'Error Reporting off'],
   DnsCloudflare: ['DNS da Cloudflare', 'Cloudflare DNS'], DnsGoogle: ['DNS do Google', 'Google DNS'], DnsQuad9: ['DNS da Quad9', 'Quad9 DNS'], DnsOpenDNS: ['DNS da OpenDNS', 'OpenDNS'],
   OneDrive: ['OneDrive', 'OneDrive'],
 };
@@ -153,7 +182,11 @@ const TX = {
   cancel: ['Cancelar', 'Cancel'], done: ['Concluir', 'Done'], undo: ['Desfazer', 'Undo'], open: ['Abrir', 'Open'], retry: ['Tentar de novo', 'Try again'],
   failLoad: ['Não deu para ler isto agora.', 'Could not read this right now.'],
 
-  homeTitle: ['Que PC é o seu?', 'What PC do you have?'],
+  ringOf: ['do {0}', 'of {0}'], ringName: ['{0}% do nível {1} já está ligado', '{0}% of the {1} level is already on'],
+  heroAll: ['Tudo pronto', 'All set'], heroTodo: ['{0} para ligar', '{0} to turn on'], heroMix: ['{0} para mudar', '{0} to change'], heroRead: ['Lendo o PC', 'Reading your PC'],
+  heroAllHint: ['O nível {0} está completo neste PC.', 'The {0} level is complete on this PC.'], heroTodoHint: ['É o que falta para o nível {0}. Você revisa antes de aplicar.', 'That is what the {0} level still needs. You review before applying.'],
+  driftTitle1: ['O Windows desfez 1 ajuste', 'Windows undid 1 tweak'], driftTitle: ['O Windows desfez {0} ajustes', 'Windows undid {0} tweaks'], driftHint: ['{0}. Costuma acontecer depois de uma atualização.', '{0}. It usually happens after an update.'], driftGo: ['Ligar de novo', 'Turn back on'],
+  quick: ['Atalhos', 'Shortcuts'], qStart: ['O que abre junto', 'Startup apps'], qStartN: ['{0} ligados', '{0} on'], qStart1: ['1 ligado', '1 on'], qClean: ['Liberar espaço', 'Free up space'], qCleanHint: ['Você vê antes de apagar', 'You see it before deleting'], qGames: ['Peças para jogos', 'Game parts'], qGamesHint: ['Tudo oficial, um clique', 'All official, one click'], qDns: ['DNS mais rápido', 'Fastest DNS'], qDnsHint: ['Testa e escolhe', 'Tests and picks'],
   cpu: ['Processador', 'Processor'], gpu: ['Placa de vídeo', 'Graphics card'], ram: ['Memória', 'Memory'], disk: ['Disco do Windows', 'Windows drive'],
   focus: ['Escolha o nível', 'Choose a level'],
   pick: ['Recomendado', 'Recommended'],
@@ -163,7 +196,7 @@ const TX = {
   homeTodo: ['O perfil {0} ainda muda {1}.', 'The {0} profile still changes {1}.'],
   homeAll: ['Tudo do perfil {0} já está ativo.', 'Everything in the {0} profile is already active.'],
   seeEach: ['Ver um por um', 'See each one'],
-  homeDrift: ['Voltou ao que era depois de aplicado: {0}. Costuma ser atualização do Windows.', 'Went back after being applied: {0}. Usually a Windows update.'],
+
   homeReboot: ['Falta reiniciar para terminar o que foi aplicado.', 'A restart is needed to finish what was applied.'],
   homeUndo: ['Última mudança em {0}.', 'Last change on {0}.'], seeHistory: ['Ver histórico', 'See history'],
   thing1: ['{0} coisa', '{0} thing'], thingN: ['{0} coisas', '{0} things'],
@@ -174,6 +207,9 @@ const TX = {
   nothing: ['Nenhum ajuste com “{0}”.', 'No tweak matches “{0}”.'],
   stOn: ['Ativo', 'Active'], stOff: ['Desligado', 'Off'], stNa: ['Não se aplica aqui', 'Does not apply here'], stApply: ['Vai ligar', 'Will turn on'], stUndo: ['Vai desligar', 'Will turn off'],
   stWait: ['Vale ao reiniciar', 'After restart'], stDrift: ['Voltou ao que era', 'Went back'], stOnce: ['Roda uma vez', 'Runs once'], stBlocked: ['Bloqueado', 'Blocked'],
+  up: ['Melhora', 'Improves'], down: ['Custa', 'Costs'], source: ['Ver a explicação oficial', 'See the official explanation'], yes: ['Sim', 'Yes'], no: ['Não', 'No'],
+  useOn: ['Serviço ligado', 'Service on'], useOff: ['Serviço desligado', 'Service off'], useWill: ['Vai desligar', 'Will turn off'], useBack: ['Vai religar', 'Will turn back on'],
+  useHint: ['Responda e o app desliga só o que fica ligado à toa. Tudo volta em Histórico.', 'Answer and the app turns off only what runs for nothing. Everything can be undone in History.'],
   more: ['Detalhes de {0}', 'Details of {0}'],
   risk1: ['Risco baixo', 'Low risk'], risk2: ['Risco médio', 'Medium risk'], risk3: ['Risco alto', 'High risk'],
   reboot: ['Precisa reiniciar', 'Needs a restart'],
@@ -199,20 +235,26 @@ const TX = {
   cancelled: ['Cancelado', 'Cancelled'], cancelledHint: ['O pedido de administrador não foi aceito. Nada mudou.', 'The administrator request was not accepted. Nothing changed.'],
   ended: ['Pronto', 'Done'], endedBad: ['Terminou, com avisos', 'Finished with warnings'], failed: ['Não terminou', 'Did not finish'],
   freed: ['{0} liberados', '{0} freed'],
-  rOk: ['Feito', 'Done'], rAlready: ['Já estava', 'Already there'], rNa: ['Não se aplica', 'Not applicable'], rPartial: ['Em parte', 'Partly'], rUndone: ['Desfeito', 'Undone'], rOff: ['Desligado', 'Turned off'], rError: ['Não deu', 'Failed'],
+  rOpened: ['Termine na loja', 'Finish in the store'], rOk: ['Feito', 'Done'], rAlready: ['Já estava', 'Already there'], rNa: ['Não se aplica', 'Not applicable'], rPartial: ['Em parte', 'Partly'], rUndone: ['Desfeito', 'Undone'], rOff: ['Desligado', 'Turned off'], rError: ['Não deu', 'Failed'],
   openBrowser: ['{0} está aberto. Feche e limpe de novo.', '{0} is open. Close it and clean again.'],
   partialWhy: ['O Windows protege uma parte e não deixou mudar.', 'Windows protects part of it and did not allow the change.'],
   rebootAsk: ['Reinicie o PC para terminar.', 'Restart the PC to finish.'], rebootNow: ['Reiniciar agora', 'Restart now'], later: ['Depois', 'Later'],
 
-  tabInstall: ['Instalar', 'Install'], tabRemove: ['Remover', 'Remove'],
+  kitTitle: ['Peças para jogos', 'Game parts'], kitHint: ['O que os jogos pedem para abrir, direto da Microsoft.', 'What games ask for to start, straight from Microsoft.'], kitOk: ['Está tudo aqui.', 'Everything is here.'], kitGo1: ['Instalar 1 peça', 'Install 1 part'], kitGo: ['Instalar {0} peças', 'Install {0} parts'], kitMiss: ['Falta', 'Missing'], kitPart: ['Falta uma parte', 'Partly missing'], kitHave: ['Instalado', 'Installed'],
+  tabInstall: ['Instalar', 'Install'], tabRemove: ['Desinstalar', 'Uninstall'],
+  progTitle: ['Seus programas', 'Your programs'], progShared: ['Cuidado: jogos e o Windows usam', 'Careful: games and Windows use these'], progSearch: ['Procurar programa', 'Search programs'], progSort: ['Ordem', 'Order'], sortName: ['Nome', 'Name'], sortSize: ['Tamanho', 'Size'], sortDate: ['Mais novos', 'Newest'], progNone: ['Nenhum programa com “{0}”.', 'No program matches “{0}”.'], progShow: ['Mostrar {0}', 'Show {0}'], progHide: ['Esconder', 'Hide'],
+  askSome: ['Alguns abrem o próprio desinstalador. Siga cada janela até o fim.', 'Some open their own uninstaller. Follow each window to the end.'], askShared: ['Atenção: jogos podem parar de abrir sem {0}.', 'Warning: games may stop opening without {0}.'],
+  leftTitle: ['Sobrou isto no PC', 'This was left on the PC'], leftHint: ['As desmarcadas podem ter configurações e jogos salvos. O que você marcar vai para a Lixeira, então dá para restaurar.', 'Unticked ones may hold settings and saved games. What you tick goes to the Recycle Bin, so you can restore it.'], leftGo1: ['Mandar 1 pasta para a Lixeira', 'Send 1 folder to the Recycle Bin'], leftGo: ['Mandar {0} pastas para a Lixeira', 'Send {0} folders to the Recycle Bin'], leftKeep: ['Deixar', 'Leave'], runSweep: ['Mandando para a Lixeira', 'Sending to the Recycle Bin'],
+  startHint: ['Desligar só impede de abrir junto com o Windows. O programa continua instalado.', 'Turning off only stops it from opening with Windows. The program stays installed.'], startNone: ['Nada abre junto com o Windows.', 'Nothing opens with Windows.'], startN: ['{0} abrem com o Windows', '{0} open with Windows'], start1: ['1 abre com o Windows', '1 opens with Windows'], start0: ['Nenhum programa abre com o Windows', 'No program opens with Windows'], startOff: ['Todos desligados', 'All off'], startAdmin: ['Pede administrador', 'Asks for administrator'], runStart: ['Mudando a inicialização', 'Changing startup'], startGone: ['O programa não está mais no PC', 'The program is no longer on the PC'],
+  fromRun: ['Programa', 'Program'], fromFolder: ['Atalho na pasta Inicializar', 'Shortcut in the Startup folder'], fromStore: ['App da Loja', 'Store app'], fromTask: ['Tarefa agendada', 'Scheduled task'], fromAll: ['para todas as contas', 'for all accounts'],
   installHint: ['Marque os programas e instale todos de uma vez. Vêm do winget, o instalador oficial da Microsoft.', 'Pick programs and install them all at once. They come from winget, the official Microsoft installer.'],
   installed: ['Instalado', 'Installed'], part: ['Instalado em parte', 'Partly installed'], page: ['Abrir site oficial', 'Open official site'],
   bInstall1: ['Instalar 1 programa', 'Install 1 program'], bInstallN: ['Instalar {0} programas', 'Install {0} programs'],
-  removeHint: ['Só aparece o que está neste PC. Remover não tem Desfazer: para voltar, instale de novo pela Microsoft Store.', 'Only what is on this PC is listed. Removing has no Undo: to get it back, reinstall from the Microsoft Store.'],
+  removeHint: ['Marque quantos quiser. No fim, o app mostra as pastas que sobraram. Não tem Desfazer: para voltar, instale de novo.', 'Pick as many as you like. At the end, the app shows the folders left behind. There is no Undo: to get one back, install it again.'],
   removeNone: ['Nenhum app de fábrica para remover. Este Windows já está limpo.', 'No built-in apps to remove. This Windows is already clean.'],
   pickRec: ['Marcar recomendados ({0})', 'Check recommended ({0})'],
-  bRemove1: ['Remover 1 app', 'Remove 1 app'], bRemoveN: ['Remover {0} apps', 'Remove {0} apps'],
-  removeAsk: ['Remover estes apps?', 'Remove these apps?'],
+  bRemove1: ['Desinstalar 1', 'Uninstall 1'], bRemoveN: ['Desinstalar {0}', 'Uninstall {0}'],
+  removeAsk: ['Desinstalar estes programas?', 'Uninstall these programs?'], removeAskHint: ['Feche eles antes. Não tem Desfazer.', 'Close them first. There is no Undo.'],
   picked1: ['selecionado', 'selected'], pickedN: ['selecionados', 'selected'],
   oneDriveHint: ['Seus arquivos ficam na pasta. Só o programa sai.', 'Your files stay in the folder. Only the program goes.'],
 
@@ -220,7 +262,7 @@ const TX = {
   sizeLater: ['Só dá para saber limpando', 'Known after cleaning'], sizeZero: ['Vazio', 'Empty'],
   bClean: ['Limpar', 'Clean'], bCleanSize: ['Limpar {0}', 'Clean {0}'], cleanSum: ['{0} para liberar', '{0} to free'],
   cleanAsk: ['Apagar isto de vez?', 'Delete this for good?'], cleanAskHint: ['Estes itens não voltam depois:', 'These items do not come back:'],
-  again: ['Medir de novo', 'Measure again'],
+  again: ['Medir de novo', 'Measure again'], seeFiles: ['Ver o que sai em {0}', 'See what goes in {0}'], filesMore: ['e mais {0} itens', 'and {0} more items'], filesHidden: ['Uma parte só aparece para o administrador, e o próprio Windows escolhe o que sai.', 'Part of it is only visible to the administrator, and Windows itself picks what goes.'], filesNone: ['Nada para mostrar.', 'Nothing to show.'], openBin: ['Abrir a Lixeira', 'Open the Recycle Bin'],
 
   healthHint: ['O app só olha. Nada muda sem você clicar.', 'The app only looks. Nothing changes unless you click.'],
   healthOk: ['Nenhum problema encontrado', 'No problems found'], healthN: ['{0} para ver', '{0} to look at'],
@@ -240,11 +282,12 @@ const TX = {
   dns: ['DNS mais rápido', 'Fastest DNS'], dnsHint: ['O DNS encontra o endereço dos sites. Ajuda a abrir páginas, mas não muda o ping dos jogos.', 'DNS finds website addresses. It helps pages open, but does not change ping in games.'],
   dnsTest: ['Testar', 'Test'], dnsTesting: ['Testando…', 'Testing…'], dnsUse: ['Usar', 'Use'], dnsNow: ['Em uso', 'In use'], dnsNone: ['Sem resposta', 'No answer'], dnsAuto: ['Voltar ao automático', 'Back to automatic'], dnsMine: ['Atual ({0})', 'Current ({0})'],
   dnsKeep: ['O seu DNS atual já é o mais rápido. Não precisa mudar.', 'Your current DNS is already the fastest. No need to change.'],
+  dnsBest: ['Usar o mais rápido: {0}', 'Use the fastest: {0}'],
 
   historyHint: ['Tudo que o app mudou e ainda dá para desfazer. Cada item volta ao valor que tinha antes.', 'Everything the app changed that can still be undone. Each item goes back to its previous value.'],
   historyNone: ['Nada para desfazer. Quando você aplicar algo, aparece aqui.', 'Nothing to undo. When you apply something, it shows up here.'],
   undoAll: ['Desfazer tudo', 'Undo everything'], undoAsk: ['Desfazer tudo?', 'Undo everything?'], undoAskHint: ['{0} itens voltam ao que eram antes do app.', '{0} items go back to how they were before the app.'],
-  historyNot: ['Não voltam por aqui: apps removidos, programas instalados e arquivos apagados na limpeza. O que você mudou em Aparência volta pela própria tela.', 'Not undone here: removed apps, installed programs and files deleted in cleanup. Changes made in Appearance are undone on that screen.'],
+  historyNot: ['Não voltam por aqui: programas desinstalados, programas instalados e arquivos apagados na limpeza. O que você mudou em Aparência volta pela própria tela.', 'Not undone here: removed apps, installed programs and files deleted in cleanup. Changes made in Appearance are undone on that screen.'],
   fixOf: ['Correção: {0}', 'Fix: {0}'],
 
   settingsHint: ['Muda só este programa. Para mudar o Windows, vá em Aparência.', 'Changes only this program. To change Windows, go to Appearance.'],
@@ -252,6 +295,9 @@ const TX = {
   sColorFixed: ['O tom foi ajustado um pouco para o texto continuar legível.', 'The shade was adjusted slightly so text stays readable.'],
   sDensity: ['Espaçamento', 'Spacing'], sCozy: ['Confortável', 'Comfortable'], sCompact: ['Compacto', 'Compact'],
   sScale: ['Tamanho do texto', 'Text size'], sMotion: ['Animações', 'Animations'], sReduced: ['Reduzidas', 'Reduced'], sStart: ['Abrir em', 'Open on'], sLast: ['Última tela', 'Last screen'],
+  sGlass: ['Fundo de vidro', 'Glass background'], sGlassHint: ['Deixa ver um pouco do que está atrás da janela. Segue a Transparência do Windows.', 'Lets you see a little of what is behind the window. Follows Windows Transparency.'],
+  chTitle: ['Suas escolhas', 'Your choices'], chSave: ['Salvar num arquivo', 'Save to a file'], chSaveHint: ['Guarde fora deste PC antes de formatar: nível, ajustes ligados, programas da lista e o visual do app.', 'Keep it outside this PC before reinstalling: level, active tweaks, listed programs and the app look.'], chOpen: ['Abrir um arquivo', 'Open a file'], chOpenHint: ['Você vê o que muda antes. Nada é aplicado sozinho.', 'You see what changes first. Nothing is applied by itself.'], chSaveGo: ['Salvar', 'Save'], chSaved: ['Escolhas salvas.', 'Choices saved.'],
+  chAsk: ['Usar estas escolhas?', 'Use these choices?'], chLevel: ['Nível {0}', '{0} level'], chOn: ['{0} para ligar', '{0} to turn on'], chOff: ['{0} para desligar', '{0} to turn off'], chApps: ['{0} para instalar', '{0} to install'], chSame: ['Os ajustes deste PC já estão iguais ao arquivo.', 'Tweaks on this PC already match the file.'], chUse: ['Usar', 'Use'], chNext: ['Depois você revisa e aplica em Ajustes, e instala em Aplicativos.', 'Then you review and apply in Tweaks, and install in Apps.'], chBad: ['Este arquivo não é das escolhas do app ou está estragado.', 'This file is not from the app or is damaged.'], chNone1: ['1 item do arquivo não existe nesta versão e foi ignorado.', '1 item in the file does not exist in this version and was ignored.'], chNone: ['{0} itens do arquivo não existem nesta versão e foram ignorados.', '{0} items in the file do not exist in this version and were ignored.'],
   sReset: ['Restaurar padrão', 'Restore defaults'],
 
   aboutWhat: ['Deixa o Windows 11 leve, rápido e do seu jeito, e guarda o que mudou para você poder voltar.', 'Makes Windows 11 light, fast and yours, and saves what it changed so you can go back.'],
@@ -273,5 +319,5 @@ const TX = {
   nameTitle: ['Nome da conta', 'Account name'], nameHint: ['Abre a tela do Windows onde você muda o nome que aparece ao entrar.', 'Opens the Windows screen where you change the name shown at sign-in.'],
   runPw: ['Preparando', 'Preparing'], hide: ['Dispensar', 'Dismiss'],
   privacy: ['Privacidade', 'Privacy'], indep: ['Projeto independente', 'Independent project'], indepHint: ['Sem ligação com a Microsoft nem com os donos dos programas citados.', 'Not affiliated with Microsoft or the owners of the programs mentioned.'],
-  privacyHint: ['Não coleta dados e não tem conta. Só usa a internet para verificar atualizações, instalar programas, reparar o Windows e testar o DNS.', 'Collects no data and has no account. It only uses the internet to check for updates, install programs, repair Windows and test DNS.'],
+  privacyHint: ['Não coleta dados e não tem conta. Só usa a internet para verificar atualizações, instalar programas e peças da Microsoft, reparar o Windows e testar o DNS.', 'Collects no data and has no account. It only uses the internet to check for updates, install programs and Microsoft parts, repair Windows and test DNS.'],
 };

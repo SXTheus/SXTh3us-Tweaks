@@ -2610,7 +2610,7 @@ dependencies = [
 
 [[package]]
 name = "sxth3us-tweaks"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "regex-lite",
  "serde",

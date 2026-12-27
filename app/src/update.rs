@@ -84,7 +84,7 @@ fn read_manifest(key: &str, text: &str, now: &str) -> Result<Option<Release>, St
     Ok(newer(&r.version, now).then_some(r))
 }
 
-fn curl() -> Command {
+pub fn curl() -> Command {
     let mut c = Command::new(sys::system_dir().join("curl.exe"));
     // so https, inclusive nos redirecionamentos
     c.args(["--proto", "=https", "--proto-redir", "=https", "-sSL", "--connect-timeout", "10"]).creation_flags(0x0800_0000);

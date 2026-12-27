@@ -5,9 +5,12 @@ mod clean;
 mod dns;
 mod hardware;
 mod health;
+mod icons;
 mod journal;
 mod look;
+mod programs;
 mod reg;
+mod startup;
 mod system;
 mod tweaks;
 mod update;
@@ -66,6 +69,56 @@ fn removable() -> Result<Vec<String>, String> {
 #[tauri::command(async)]
 fn clean_sizes() -> HashMap<&'static str, Option<u64>> {
     clean::measure()
+}
+
+/// O que sairia de um item da limpeza, sem apagar nada.
+#[tauri::command(async)]
+fn clean_list(id: String) -> clean::Preview {
+    clean::preview(&id)
+}
+
+#[tauri::command(async)]
+fn startup_list() -> Vec<startup::Item> {
+    startup::list()
+}
+
+/// So o que e da conta; o que e do PC inteiro passa pelo administrador.
+#[tauri::command(async)]
+fn startup_set(id: String, on: bool) -> Result<(), String> {
+    startup::set(&id, on, false)
+}
+
+#[tauri::command(async)]
+fn program_list() -> Vec<programs::Program> {
+    programs::list()
+}
+
+/// Pastas que sobraram da ultima desinstalacao.
+#[tauri::command(async)]
+fn leftovers() -> Vec<programs::Left> {
+    programs::leftovers(&programs::last())
+}
+
+/// Icone de um programa da lista ou da inicializacao; vazio = nao tem.
+#[tauri::command(async)]
+fn icon(id: String) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(icons::by_id(&id).unwrap_or_default())
+}
+
+#[tauri::command(async)]
+fn choices_save(text: String) -> Result<bool, String> {
+    icons::save_choices(&text)
+}
+
+#[tauri::command(async)]
+fn choices_open() -> Result<Option<String>, String> {
+    icons::open_choices()
+}
+
+/// Pagina oficial que explica um ajuste (o endereco vem do catalogo, nunca da tela).
+#[tauri::command(async)]
+fn open_source(id: String) -> Result<(), String> {
+    shell_open(&tweaks::source(&id).ok_or("este ajuste não tem página oficial")?)
 }
 
 /// Abre a pagina oficial de um programa do catalogo (nunca um endereco vindo da tela).
@@ -144,6 +197,7 @@ fn open_settings(id: String) -> Result<(), String> {
         "update" => "ms-settings:windowsupdate",
         "startup" => "ms-settings:startupapps",
         "colors" => "ms-settings:colors",
+        "bin" => "shell:RecycleBinFolder",
         "password" => "ms-settings:signinoptions",
         "account" => "shell:::{60632754-c523-4b62-b45c-4172da012619}",
         _ => return Err("tela desconhecida".into()),
@@ -213,9 +267,20 @@ fn run(app: AppHandle, op: String, ids: Vec<String>, restore: bool) -> Result<Va
         return Err("já existe uma operação em andamento".into());
     }
     let _busy = Busy;
-    let admin: Vec<String> = if op == "clean" { ids.iter().filter(|i| clean::needs_admin(i)).cloned().collect() } else { ids.clone() };
+    // cada operacao separa o que e da conta (feito aqui) do que e do PC inteiro (feito pelo administrador)
+    let admin: Vec<String> = match op.as_str() {
+        "clean" => ids.iter().filter(|i| clean::needs_admin(i)).cloned().collect(),
+        "remove" => {
+            let system = if ids.iter().any(|i| programs::is_program(i)) { programs::admin_ids() } else { vec![] };
+            ids.iter().filter(|i| !programs::is_program(i) || system.contains(i)).cloned().collect()
+        }
+        "sweep" => programs::leftovers(&programs::last()).into_iter().filter(|l| l.admin && ids.contains(&l.id)).map(|l| l.id).collect(),
+        _ => ids.clone(),
+    };
+    let split = ["clean", "remove", "sweep"].contains(&op.as_str());
     let mut end = serde_json::json!({ "end": true, "reboot": false, "explorer": false });
-    if op != "clean" || !admin.is_empty() {
+    if !split || !admin.is_empty() {
+
         end = elevate(&app, &op, &admin, restore)?;
         if end["cancelled"] == true {
             return Ok(end);
@@ -229,14 +294,36 @@ fn run(app: AppHandle, op: String, ids: Vec<String>, restore: bool) -> Result<Va
             let _ = app.emit("progress", serde_json::json!({ "id": id, "st": st, "freed": c.freed, "open": c.open }));
         }
     }
+    let mine = ids.iter().filter(|i| !admin.contains(i));
+    if op == "remove" {
+        let mut gone = if admin.is_empty() { vec![] } else { programs::read_gone() };
+        for id in mine {
+            let _ = app.emit("progress", serde_json::json!({ "now": id }));
+            let (line, reboot) = worker::uninstall(id, false, &mut gone);
+            if reboot {
+                end["reboot"] = true.into();
+            }
+            let _ = app.emit("progress", line);
+        }
+        programs::remember(gone);
+    } else if op == "sweep" {
+        let list = programs::leftovers(&programs::last());
+        for id in mine {
+            let _ = app.emit("progress", serde_json::json!({ "now": id }));
+            let r = list.iter().find(|l| l.id == *id && !l.admin).map_or(Err("esta pasta não está mais na lista".into()), |l| programs::recycle(&l.path));
+            let _ = app.emit("progress", match r {
+                Ok(()) => serde_json::json!({ "id": id, "st": "ok" }),
+                Err(m) => serde_json::json!({ "id": id, "st": "error", "msg": m }),
+            });
+        }
+    }
     if end["explorer"] == true {
         restart_explorer();
     }
     Ok(end)
 }
 
-fn elevate
-(app: &AppHandle, op: &str, ids: &[String], restore: bool) -> Result<Value, String> {
+fn elevate(app: &AppHandle, op: &str, ids: &[String], restore: bool) -> Result<Value, String> {
     let safe = |s: &str| {
         let s = s.strip_prefix('-').unwrap_or(s);
         !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -314,7 +401,7 @@ fn main() {
     }
     update::cleanup();
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, open_page, open_link, account, version, update_check, update_install, run, reboot])
+        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, clean_list, startup_list, startup_set, program_list, leftovers, icon, choices_save, choices_open, open_source, open_page, open_link, account, version, update_check, update_install, run, reboot])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir a janela");
 }

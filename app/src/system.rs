@@ -7,7 +7,7 @@ use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
-use windows::core::{w, BSTR, GUID, HSTRING, PCWSTR, PWSTR};
+use windows::core::{w, Interface, BSTR, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Devices::DeviceAndDriverInstallation::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
@@ -58,7 +58,7 @@ pub fn pictures_dir() -> Res<PathBuf> {
     known_folder(&FOLDERID_Pictures)
 }
 
-fn known_folder(id: &GUID) -> Res<PathBuf> {
+pub fn known_folder(id: &GUID) -> Res<PathBuf> {
     unsafe {
         let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).map_err(err)?;
         let dir = p.to_string().map_err(|e| e.to_string());
@@ -265,6 +265,20 @@ impl Tasks {
         self.find(spec).iter().map(|t| unsafe { t.Enabled() }.is_ok_and(|b| b.as_bool())).collect()
     }
 
+    /// Tarefas que rodam quando alguem entra no Windows, menos as do proprio Windows.
+    pub fn at_logon(&self) -> Vec<LogonTask> {
+        let mut out = vec![];
+        if let Ok(root) = unsafe { self.0.GetFolder(&BSTR::from("\\")) } {
+            logon_tasks(&root, 0, &mut out);
+        }
+        out
+    }
+
+    pub fn switch(&self, path: &str, on: bool) -> Res {
+        let t = self.find(path).into_iter().next().ok_or("tarefa não encontrada")?;
+        unsafe { t.SetEnabled(if on { VARIANT_TRUE } else { VARIANT_FALSE }) }.map_err(err)
+    }
+
     /// Algumas tarefas sao protegidas pelo Windows: conta quantas nao deixaram.
     pub fn disable(&self, j: &mut Journal, spec: &str) -> Res<u32> {
         let mut kept = 0;
@@ -289,6 +303,45 @@ impl Tasks {
             .iter()
             .filter(|t| !unsafe { t.Enabled() }.is_ok_and(|b| b.as_bool()))
             .try_for_each(|t| unsafe { t.SetEnabled(VARIANT_TRUE) }.map_err(err))
+    }
+}
+
+pub struct LogonTask {
+    pub path: String,
+    pub exe: String,
+    pub on: bool,
+}
+
+fn logon_tasks(folder: &ITaskFolder, depth: u32, out: &mut Vec<LogonTask>) {
+    unsafe {
+        if let Ok(list) = folder.GetTasks(1) {
+            for t in (1..=list.Count().unwrap_or(0)).filter_map(|i| list.get_Item(&VARIANT::from(i)).ok()) {
+                let read = || -> windows::core::Result<Option<LogonTask>> {
+                    let def = t.Definition()?;
+                    let (tr, mut n) = (def.Triggers()?, 0);
+                    tr.Count(&mut n)?;
+                    let logon = (1..=n).filter_map(|i| tr.get_Item(i).ok()).any(|x| {
+                        let mut kind = TASK_TRIGGER_TYPE2::default();
+                        x.Type(&mut kind).is_ok() && kind == TASK_TRIGGER_LOGON
+                    });
+                    if !logon {
+                        return Ok(None);
+                    }
+                    let mut exe = BSTR::new();
+                    if let Ok(a) = def.Actions()?.get_Item(1).and_then(|a| a.cast::<IExecAction>()) {
+                        a.Path(&mut exe)?;
+                    }
+                    Ok(Some(LogonTask { path: t.Path()?.to_string(), exe: exe.to_string(), on: t.Enabled()?.as_bool() }))
+                };
+                out.extend(read().ok().flatten());
+            }
+        }
+        let Ok(subs) = folder.GetFolders(0) else { return };
+        for f in (1..=subs.Count().unwrap_or(0)).filter_map(|i| subs.get_Item(&VARIANT::from(i)).ok()) {
+            if depth < 3 && !(depth == 0 && f.Name().is_ok_and(|n| n.to_string() == "Microsoft")) {
+                logon_tasks(&f, depth + 1, out);
+            }
+        }
     }
 }
 

@@ -96,6 +96,16 @@ pub fn test() -> Vec<Row> {
     rows
 }
 
+/// O DNS fixo de cada placa conectada (vazio = automatico), para poder voltar depois.
+fn saved() -> Result<Vec<(String, String)>, String> {
+    let out = sys::powershell(
+        "foreach ($n in @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up')) { $s = foreach ($k in 'Tcpip', 'Tcpip6') { (Get-ItemProperty -LiteralPath \"HKLM:\\SYSTEM\\CurrentControlSet\\Services\\$k\\Parameters\\Interfaces\\$($n.InterfaceGuid)\" -ErrorAction SilentlyContinue).NameServer }; \
+         $n.InterfaceGuid + '|' + ((($s -join ',') -split '[,\\s]+' | Where-Object { $_ }) -join ',') }",
+        "",
+    )?;
+    Ok(out.lines().filter_map(|l| l.trim().split_once('|')).map(|(g, s)| (g.to_string(), s.to_string())).collect())
+}
+
 /// `id` da lista, ou "DnsAuto" para voltar ao DNS do roteador.
 pub fn apply(id: &str, j: &mut Journal) -> Result<(), String> {
     let list = match SERVERS.iter().find(|s| s.id == id) {
@@ -103,18 +113,12 @@ pub fn apply(id: &str, j: &mut Journal) -> Result<(), String> {
         None if id == "DnsAuto" => Default::default(),
         None => return Err("DNS desconhecido".into()),
     };
-    // guarda o DNS fixo de cada placa (vazio = automatico)
-    let nics = sys::powershell(
-        "foreach ($n in @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up')) { $s = foreach ($k in 'Tcpip', 'Tcpip6') { (Get-ItemProperty -LiteralPath \"HKLM:\\SYSTEM\\CurrentControlSet\\Services\\$k\\Parameters\\Interfaces\\$($n.InterfaceGuid)\" -ErrorAction SilentlyContinue).NameServer }; \
-         [Console]::Out.WriteLine('{0}|{1}' -f $n.InterfaceGuid, ((($s -join ',') -split '[,\\s]+' | Where-Object { $_ }) -join ',')) }",
-        "",
-    )?;
-    let nics: Vec<(&str, &str)> = nics.lines().filter_map(|l| l.trim().split_once('|')).collect();
+    let nics = saved()?;
     if nics.is_empty() {
         return Err("nenhuma placa de rede conectada".into());
     }
     for (guid, old) in &nics {
-        j.add(Undo::Dns { guid: guid.to_string(), servers: old.to_string() })?;
+        j.add(Undo::Dns { guid: guid.clone(), servers: old.clone() })?;
     }
     for (guid, _) in &nics {
         // IPv6 so onde a placa tem IPv6 de verdade
@@ -145,6 +149,15 @@ mod tests {
         let q = super::query("a.bc", 0x1234);
         assert_eq!(q[..2], [0x12, 0x34]);
         assert_eq!(q[12..], [1, b'a', 2, b'b', b'c', 0, 0, 1, 0, 1]);
+    }
+
+    /// So leitura: cargo test guarda_dns -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn guarda_dns() {
+        let nics = super::saved().unwrap();
+        println!("PLACAS {}", nics.len());
+        assert!(!nics.is_empty() && nics.iter().all(|n| n.0.starts_with('{') && n.0.ends_with('}') && !n.1.contains(' ')));
     }
 
     /// So leitura: cargo test velocidade -- --ignored --nocapture

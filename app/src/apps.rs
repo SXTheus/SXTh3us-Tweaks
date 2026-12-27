@@ -1,7 +1,7 @@
 //! Instalar programas (winget) e remover apps de fabrica.
 
 use crate::journal::Journal;
-use crate::{reg, system as sys};
+use crate::{reg, system as sys, update};
 use regex_lite::Regex;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -13,6 +13,8 @@ struct App {
     #[serde(rename = "match")]
     names: Vec<String>,
     url: Option<String>,
+    /// peca do Windows, que nao aparece na lista de programas
+    check: Option<String>,
     pkgs: Vec<Pkg>,
 }
 
@@ -61,6 +63,9 @@ pub fn installed() -> HashMap<String, &'static str> {
     catalog()
         .into_iter()
         .map(|a| {
+            if let Some(c) = &a.check {
+                return (a.id, if part_here(c) { "yes" } else { "no" });
+            }
             let hits = a.names.iter().filter(|m| Regex::new(&format!("(?i){m}")).is_ok_and(|r| names.iter().any(|n| r.is_match(n)))).count();
             let folder = a.pkgs.iter().filter_map(|p| p.folder.as_ref()).any(|f| Path::new(&format!("{}\\{f}", drive())).is_dir());
             let st = if folder || (hits > 0 && hits == a.names.len()) {
@@ -73,6 +78,56 @@ pub fn installed() -> HashMap<String, &'static str> {
             (a.id, st)
         })
         .collect()
+}
+
+/// Pecas antigas que alguns jogos pedem.
+fn part_here(check: &str) -> bool {
+    let wow = sys::system_dir().parent().map(|w| w.join("SysWOW64")).unwrap_or_default();
+    match check {
+        "netfx35" => reg::read_u32(r"HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v3.5", "Install") == Some(1),
+        // desligado, o Windows deixa no lugar um arquivo de 10 KB que nao faz nada
+        "directplay" => std::fs::metadata(wow.join("dplayx.dll")).is_ok_and(|m| m.len() > 40_000),
+        "directx" => ["d3dx9_43.dll", "d3dx10_43.dll", "d3dx11_43.dll", "XAudio2_7.dll", "xinput1_3.dll"].iter().all(|f| wow.join(f).exists()),
+        _ => false,
+    }
+}
+
+/// Recurso do proprio Windows. Devolve se precisa reiniciar.
+fn enable_feature(name: &str) -> Result<bool, String> {
+    let out = sys::powershell(
+        "$ProgressPreference = 'SilentlyContinue'; $n = $env:SX_ARG; if (-not (Get-WindowsOptionalFeature -Online -FeatureName $n)) { throw 'Este Windows não oferece mais esse recurso.' }; \
+         $r = Enable-WindowsOptionalFeature -Online -FeatureName $n -All -NoRestart -WarningAction SilentlyContinue; if ($r.RestartNeeded) { 'SX_REBOOT' }",
+        name,
+    )?;
+    Ok(out.contains("SX_REBOOT"))
+}
+
+/// Bibliotecas antigas do DirectX, pelo instalador da Microsoft. So roda se a assinatura dela conferir.
+fn install_directx() -> Result<(), String> {
+    const URL: &str = "https://download.microsoft.com/download/1/7/1/1718ccc4-6315-4d8e-9543-8e28a4e18c4c/dxwebsetup.exe";
+    let file = sys::data_dir()?.join("dxwebsetup.exe");
+    let _ = std::fs::remove_file(&file);
+    let path = file.to_string_lossy().into_owned();
+    let got = update::curl().args(["-f", "--max-time", "120", "--max-filesize", "5000000", "-o", &path, URL]).status().map_err(|e| e.to_string())?;
+    if !got.success() {
+        return Err("não deu para baixar do site da Microsoft".into());
+    }
+    let signed = "$s = Get-AuthenticodeSignature -LiteralPath $env:SX_ARG; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(,|$)') { throw 'A assinatura da Microsoft não conferiu, então o arquivo foi descartado.' }";
+    let done = sys::powershell(signed, &path).and_then(|_| sys::exit_code(&path, &["/Q".into()]));
+    let _ = std::fs::remove_file(&file);
+    match done? {
+        _ if part_here("directx") => Ok(()),
+        code => Err(format!("o instalador do DirectX parou com o código {code}")),
+    }
+}
+
+/// So pede o winget se algum programa da lista vier dele.
+pub fn needs_winget(ids: &[&str]) -> bool {
+    catalog().iter().any(|a| ids.contains(&a.id.as_str()) && a.pkgs.iter().any(|p| !["feature", "directx"].contains(&p.source.as_str())))
+}
+
+pub fn in_factory_list(name: &str) -> bool {
+    removables().iter().any(|r| like(&r.pkg, name))
 }
 
 /// Caminho do winget dentro da pasta protegida do Windows, nao o atalho da conta do usuario.
@@ -105,6 +160,18 @@ pub fn install(id: &str, winget: &str, pt: bool) -> Result<(bool, bool), String>
     let app = catalog().into_iter().find(|a| a.id == id && !a.pkgs.is_empty()).ok_or("programa desconhecido")?;
     let (mut already, mut reboot, mut errors) = (true, false, vec![]);
     for p in &app.pkgs {
+        let special = match p.source.as_str() {
+            "feature" => Some(enable_feature(&p.id)),
+            "directx" => Some(install_directx().map(|_| false)),
+            _ => None,
+        };
+        if let Some(r) = special {
+            match r {
+                Ok(restart) => (already, reboot) = (false, reboot || restart),
+                Err(m) => errors.push(format!("{}: {m}", p.name)),
+            }
+            continue;
+        }
         let pid = if !pt && p.id == "Mozilla.Firefox.pt-BR" { "Mozilla.Firefox" } else { &p.id };
         let mut args: Vec<String> = ["install", "--id", pid, "--exact", "--source", &p.source, "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
             .map(String::from)
@@ -232,6 +299,9 @@ mod tests {
     fn catalogs_are_valid() {
         for a in catalog() {
             assert!(a.id.bytes().all(|b| b.is_ascii_alphanumeric()));
+            for p in &a.pkgs {
+                assert!(["winget", "msstore", "feature", "directx"].contains(&p.source.as_str()), "{}", p.source);
+            }
             assert!(!a.pkgs.is_empty() || a.url.as_deref().is_some_and(|u| u.starts_with("https://")), "{}", a.id);
             for m in &a.names {
                 assert!(Regex::new(&format!("(?i){m}")).is_ok(), "{m}");
@@ -239,6 +309,12 @@ mod tests {
         }
         let ids: std::collections::HashSet<_> = removables().into_iter().map(|r| r.id).collect();
         assert_eq!(ids.len(), removables().len());
+    }
+
+    #[test]
+    fn game_parts_do_not_need_winget() {
+        assert!(!needs_winget(&["DirectPlay", "NetFx35", "DirectX"]) && needs_winget(&["DirectPlay", "VcRedist"]));
+        assert!(in_factory_list("Microsoft.Todos") && !in_factory_list("Empresa.App"));
     }
 
     #[test]

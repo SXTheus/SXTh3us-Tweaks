@@ -3,8 +3,7 @@
   {"id":"Recycle","grp":"win","rec":false,"title":["Lixeira","Recycle Bin"],"desc":["Esvazia a Lixeira de todos os discos. Confira antes se não tem nada seu lá.","Empties the Recycle Bin on all drives. Check first that nothing in it is needed."]},
   {"id":"WuCache","grp":"win","rec":true,"title":["Downloads do Windows Update","Windows Update downloads"],"desc":["Instaladores de atualizações já aplicadas.","Installers of updates already applied."]},
   {"id":"DeliveryOpt","grp":"win","rec":true,"title":["Otimização de Entrega","Delivery Optimization"],"desc":["Cache de atualizações compartilhadas.","Shared updates cache."]},
-  {"id":"Prefetch","grp":"win","rec":true,"title":["Prefetch","Prefetch"],"desc":["Arquivos de pré-carregamento de programas. O Windows recria sozinho.","Program preload files. Windows rebuilds them on its own."]},
-  {"id":"Shaders","grp":"win","rec":true,"title":["Cache de shaders","Shader cache"],"desc":["DirectX, NVIDIA e AMD. Os jogos recompilam os shaders na próxima abertura.","DirectX, NVIDIA and AMD. Games recompile shaders on next launch."]},
+  {"id":"Shaders","grp":"win","rec":false,"title":["Cache de shaders","Shader cache"],"desc":["Só se um jogo estiver com defeito na imagem. Os jogos travam um pouco até recriar.","Only if a game shows graphics glitches. Games stutter a bit until it is rebuilt."]},
   {"id":"Thumbs","grp":"win","rec":true,"title":["Miniaturas","Thumbnails"],"desc":["Cache de miniaturas do Explorador. Recriado sozinho.","Explorer thumbnail cache. Rebuilt automatically."]},
   {"id":"ErrorReports","grp":"win","rec":true,"title":["Relatórios de erro","Error reports"],"desc":["Relatórios de travamento já enviados ou na fila.","Crash reports already sent or queued."]},
   {"id":"Dumps","grp":"win","rec":true,"title":["Despejos de memória","Memory dumps"],"desc":["Arquivos de tela azul e de apps que travaram.","Blue screen and app crash files."]},
@@ -15,5 +14,12 @@
   {"id":"BrCache","grp":"browser","rec":true,"title":["Cache dos navegadores","Browser cache"],"desc":["Imagens e arquivos de sites. Você continua logado em tudo.","Site images and files. You stay signed in everywhere."]},
   {"id":"BrCookies","grp":"browser","rec":false,"title":["Cookies","Cookies"],"desc":["Sai da conta em todos os sites.","Signs you out of every site."]},
   {"id":"BrHistory","grp":"browser","rec":false,"title":["Histórico","History"],"desc":["Sites visitados e sugestões da barra de endereço. Favoritos e senhas ficam (no Firefox, o histórico também fica).","Visited sites and address bar suggestions. Bookmarks and passwords stay (in Firefox, history stays too)."]},
-  {"id":"BrSession","grp":"browser","rec":false,"title":["Sessão","Session"],"desc":["Abas abertas da última vez (não reabrem).","Tabs from last time (they will not reopen)."]}
+  {"id":"BrSession","grp":"browser","rec":false,"title":["Sessão","Session"],"desc":["Abas abertas da última vez (não reabrem).","Tabs from last time (they will not reopen)."]},
+  {"id":"AppDiscord","grp":"app","rec":true,"title":["Discord","Discord"],"desc":["Imagens e arquivos já vistos. Você continua logado.","Images and files already seen. You stay signed in."]},
+  {"id":"AppSteam","grp":"app","rec":true,"title":["Steam","Steam"],"desc":["Páginas da loja e da comunidade. Jogos e login ficam.","Store and community pages. Games and sign-in stay."]},
+  {"id":"AppEpic","grp":"app","rec":true,"title":["Epic Games","Epic Games"],"desc":["Páginas da loja e registros antigos. Jogos ficam.","Store pages and old logs. Games stay."]},
+  {"id":"AppRoblox","grp":"app","rec":true,"title":["Roblox","Roblox"],"desc":["Registros e arquivos temporários das partidas.","Logs and temporary match files."]},
+  {"id":"AppSpotify","grp":"app","rec":true,"title":["Spotify","Spotify"],"desc":["Cache do programa. Músicas baixadas ficam.","Program cache. Downloaded songs stay."]},
+  {"id":"AppTeams","grp":"app","rec":true,"title":["Microsoft Teams","Microsoft Teams"],"desc":["Imagens e arquivos já vistos.","Images and files already seen."]},
+  {"id":"AppVsCode","grp":"app","rec":true,"title":["VS Code","VS Code"],"desc":["Cache do programa. Extensões e projetos ficam.","Program cache. Extensions and projects stay."]}
 ]

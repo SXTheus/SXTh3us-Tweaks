@@ -1,6 +1,6 @@
 [package]
 name = "sxth3us-tweaks"
-version = "2.1.1"
+version = "2.2.0"
 edition = "2021"
 license = "MIT"
 description = "SXTh3us Tweaks"
@@ -43,6 +43,7 @@ features = [
   "Win32_System_Threading",
   "Win32_System_Variant",
   "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
 ]
 

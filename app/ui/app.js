@@ -6,7 +6,7 @@ const win = window.__TAURI__.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- estado
-const DEFAULTS = { theme: 'dark', accent: '#2468ff', winColor: false, density: 'cozy', scale: 100, motion: 'system', start: 'home', last: 'home', point: true, check: true };
+const DEFAULTS = { theme: 'dark', accent: '#2468ff', winColor: false, density: 'cozy', scale: 100, motion: 'system', start: 'home', last: 'home', point: true, check: true, glass: true };
 const prefs = { ...DEFAULTS };
 try { Object.assign(prefs, JSON.parse(localStorage.prefs ?? '{}')); } catch { /* preferencias danificadas: usa o padrao */ }
 if (prefs.accent === '#7aa5ff') prefs.accent = DEFAULTS.accent; // o azul antigo, mais fraco
@@ -19,7 +19,8 @@ const S = {
   hw: null, status: null, wanted: new Set(), ran: new Set(), open: new Set(),
   filter: 'profile', q: '',
   appTab: 'install', installed: null, removable: null, install: new Set(), remove: new Set(),
-  sizes: null, clean: null, health: null, dns: null, look: null,
+  programs: null, startup: null, names: new Map(), art: new Map(), progQ: '', progSort: 'name', progShared: false, left: [],
+  sizes: null, clean: null, files: new Map(), health: null, dns: null, look: null,
   color: '#2468ff', colorBar: false, colorTitle: false, wall: 'Rings',
   reboot: false, winAccent: null,
   version: '', up: { st: 'idle' }, upLater: false, account: null,
@@ -58,7 +59,8 @@ const title = (page, hint) => [el('h1', { textContent: page }), hint ? p(hint, '
 function applyPrefs() {
   const root = document.documentElement;
   const theme = prefs.theme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : prefs.theme;
-  Object.assign(root.dataset, { theme, density: prefs.density, motion: prefs.motion });
+  Object.assign(root.dataset, { theme, density: prefs.density, motion: prefs.motion, glass: prefs.glass ? 'on' : 'off' });
+  win.setTheme?.(prefs.theme === 'system' ? null : theme)?.catch?.(() => {}); // o vidro da janela acompanha o tema
   root.style.fontSize = `${(16 * prefs.scale) / 100}px`;
   const wanted = Color.rgb((prefs.winColor && S.winAccent) || prefs.accent);
   const css = getComputedStyle(root);
@@ -135,6 +137,7 @@ function changes() {
 }
 
 const nameOf = (id) => {
+  if (S.names.has(id)) return S.names.get(id);
   if (/^off[A-Z]/.test(id)) return t('offOf', nameOf(id.slice(3)));
   if (id.startsWith('fix')) return t('fixOf', l(HEALTH[id.slice(3)]?.t, '…', '…'));
   return l(data.tweaks[id]?.title ?? EXTRA_NAMES[id] ?? data.clean.find((c) => c.id === id)?.title ?? data.remove.find((r) => r.id === id)?.name)
@@ -151,35 +154,66 @@ pages.home = () => {
   const rows = h
     ? [['cpu', h.cpu], ['gpu', h.gpu && size(h.gpu, h.vram_gb)], ['ram', h.ram_gb && `${h.ram_gb} GB`], ['disk', disk[h.disk]]]
     : ['cpu', 'gpu', 'ram', 'disk'].map((k) => [k, t('reading')]);
-  const cards = Object.entries(PROFILES).map(([id, x]) => el('label', { className: 'card' },
+  const cards = Object.entries(PROFILES).map(([id, x], i) => el('label', { className: 'card spot' },
     el('input', { type: 'radio', name: 'profile', id: `p_${id}`, checked: id === S.profile, onchange: () => pickProfile(id) }),
     icon(x.icon, 'i glyph'),
     el('strong', { textContent: l(x.name) }), el('span', { className: 'who', textContent: l(x.who) }), el('span', { className: 'what', textContent: l(x.what) }),
-    id === 'balanced' ? el('span', { className: 'pick', textContent: t('pick') }) : null));
+    el('span', { className: 'meter' }, [0, 1, 2].map((n) => el('i', { className: n <= i ? 'on' : '' })), id === 'balanced' ? el('span', { textContent: t('pick') }) : null)));
   const a = S.account;
   return [
     a?.first && !prefs.welcomed ? el('div', { className: 'news', role: 'status' }, el('div', {}, el('b', { textContent: t('wTitle') }), p(t(a.auto ? 'wText' : 'wText2'))),
       btn(t('hide'), () => { prefs.welcomed = true; savePrefs(); render(); }, 'btn', { id: 'w_hide' }), a.auto ? btn(t('pwSet'), setPassword, 'btn main', { id: 'w_pw' }) : null) : null,
-    el('h1', { textContent: t('homeTitle') }),
-    el('dl', { className: 'specs' }, rows.map(([k, v]) => el('div', {}, el('dt', { textContent: t(k) }), el('dd', { textContent: v || t('unknown') })))),
+    ...alerts(),
+    el('div', { className: 'panel hero' }, ring(), heroText(),
+      el('dl', { className: 'specs' }, rows.map(([k, v]) => el('div', { title: v || '' }, icon(SPEC_ICONS[k]), el('dt', { textContent: t(k) }), el('dd', { textContent: v || t('unknown') }))))),
     el('fieldset', {}, el('legend', { textContent: t('focus') }), el('div', { className: 'cards' }, cards)),
-    S.status ? el('section', {}, el('h2', { textContent: t('now') }), el('ul', { className: 'facts' }, facts())) : null,
+    el('section', {}, el('h2', { textContent: t('quick') }), el('div', { className: 'tiles' }, quickTiles())),
   ];
 };
-function facts() {
-  const ids = CATEGORIES.flatMap((c) => c.items);
-  const c = changes(), todo = c.all.length, foreign = c.off.filter((id) => othersOf(id).length).length;
-  const drift = ids.filter((id) => stateOf(id) === 'drift');
+const ALL_IDS = CATEGORIES.flatMap((c) => c.items);
+const SPEC_ICONS = { cpu: GAINS.cpu[2], gpu: '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="9" cy="12" r="2.500"/><circle cx="16" cy="12" r="2.500"/><path d="M6 17v3"/>', ram: GAINS.ram[2], disk: GAINS.disk[2] };
+const ALERT = '<path d="M12 8v5M12 16.500h.01"/><path d="M12 3 2.500 20h19z"/>';
+const driftIds = () => ALL_IDS.filter((id) => stateOf(id) === 'drift');
+/// Quanto do nivel escolhido ja vale neste PC, de 0 a 100.
+function levelDone() {
+  const ids = profileSet(S.profile).filter((id) => ['na', 'blocked', 'once'].includes(stateOf(id)) === false);
+  return S.status && ids.length ? Math.round((ids.filter((id) => isOn(stateOf(id))).length * 100) / ids.length) : 0;
+}
+let ringWas = 0;
+function ring() {
+  const done = levelDone(), name = l(PROFILES[S.profile].name), size = 2 * Math.PI * 62;
+  const s = icon(`<circle class="track" cx="74" cy="74" r="62"/>${done || ringWas ? `<circle class="fill" cx="74" cy="74" r="62" stroke-dasharray="${size}" stroke-dashoffset="${size * (1 - ringWas / 100)}"/>` : ''}`, '');
+  s.setAttribute('viewBox', '0 0 148 148');
+  // a tela e refeita: comeca de onde estava e anda ate o valor novo
+  requestAnimationFrame(() => requestAnimationFrame(() => { s.querySelector('.fill')?.setAttribute('stroke-dashoffset', size * (1 - done / 100)); ringWas = done; }));
+  return el('div', { className: 'ring', role: 'img', ariaLabel: t('ringName', done, name) }, s, el('div', {}, el('strong', { textContent: S.status ? `${done}%` : '…' }), el('span', { textContent: t('ringOf', name) })));
+}
+function heroText() {
+  if (!S.status) return el('div', {}, el('h1', { textContent: t('heroRead') }));
+  const c = changes(), n = c.all.length, name = l(PROFILES[S.profile].name);
   const last = Math.max(0, ...S.status.undo.map((u) => u[1]));
-  const name = l(PROFILES[S.profile].name);
-  const li = (text, link, go, cls) => el('li', {}, el('span', { textContent: text, className: cls ?? '' }), link ? btn(link, go, 'link') : null);
+  const foreign = c.off.filter((id) => othersOf(id).length).length;
+  return el('div', {}, el('h1', { textContent: !n ? t('heroAll') : t(c.off.length ? 'heroMix' : 'heroTodo', n) }), p(t(n ? 'heroTodoHint' : 'heroAllHint', name), 'hint'),
+    foreign ? p(many(foreign, 'homeOff1', 'homeOff'), 'hint') : null,
+    el('div', { className: 'actions' }, btn(t('seeEach'), () => { S.filter = 'profile'; go('tweaks'); }, 'btn', { id: 'h_each' }), last ? btn(t('seeHistory'), () => go('history'), 'btn', { id: 'h_hist', title: t('homeUndo', when(last)) }) : null));
+}
+function alerts() {
+  if (!S.status) return [];
+  const box = (id, head, hint, action, run) => el('div', { className: 'alert', role: 'status' }, icon(ALERT), el('div', {}, el('b', { textContent: head }), hint ? p(hint) : null), btn(action, run, 'btn', { id }));
+  const drift = driftIds();
   return [
-    S.reboot || ids.some((id) => stateOf(id) === 'wait') ? li(t('homeReboot'), t('rebootNow'), askReboot, 'warn') : null,
-    li(todo ? t('homeTodo', name, things(todo)) : t('homeAll', name), t('seeEach'), () => { S.filter = 'profile'; go('tweaks'); }),
-    foreign ? li(many(foreign, 'homeOff1', 'homeOff')) : null,
-    li(many(ids.filter((id) => isOn(stateOf(id))).length, 'homeOn1', 'homeOn')),
-    drift.length ? li(t('homeDrift', drift.map(nameOf).join(', ')), null, null, 'warn') : null,
-    last ? li(t('homeUndo', when(last)), t('seeHistory'), () => go('history')) : null,
+    S.reboot || ALL_IDS.some((id) => stateOf(id) === 'wait') ? box('al_boot', t('homeReboot'), '', t('rebootNow'), askReboot) : null,
+    drift.length ? box('al_drift', many(drift.length, 'driftTitle1', 'driftTitle'), t('driftHint', drift.map(nameOf).join(', ')), t('driftGo'), () => runOp('apply', drift, 'runApply')) : null,
+  ];
+}
+function quickTiles() {
+  const tile = (id, glyph, name, hint, run) => el('button', { type: 'button', className: 'tile spot', id: `q_${id}`, onclick: run }, icon(glyph), el('b', { textContent: name }), el('span', { textContent: hint }));
+  const on = Array.isArray(S.startup) ? S.startup.filter((x) => x.on && !x.gone).length : null;
+  return [
+    tile('games', GAINS.fps[2], t('qGames'), t('qGamesHint'), () => { S.appTab = 'install'; go('apps'); }),
+    tile('start', ICONS.startup, t('qStart'), on === null ? '…' : many(on, 'qStart1', 'qStartN'), () => go('startup')),
+    tile('clean', ICONS.clean, t('qClean'), t('qCleanHint'), () => go('clean')),
+    tile('dns', GAINS.net[2], t('qDns'), t('qDnsHint'), () => { go('tools'); if (!S.dns) testDns(); }),
   ];
 }
 
@@ -204,8 +238,13 @@ function tweakList() {
   };
   const groups = CATEGORIES.map((c) => [c, c.items.filter((id) => data.tweaks[id] && (match(id) || (!q && S.filter === c.id)))]).filter((g) => g[1].length);
   return el('div', { id: 'tweakList' }, groups.length
-    ? groups.map(([c, ids]) => el('section', {}, el('h2', { textContent: l(c.name) }), el('div', { className: 'list' }, ids.map(tweakRow))))
+    ? groups.map(([c, ids]) => el('section', {}, el('h2', { textContent: l(c.name) }), c.id === 'use' ? p(t('useHint'), 'hint') : null, el('div', { className: 'list' }, ids.map(tweakRow))))
     : p(t('nothing', S.q), 'empty'));
+}
+/// O que melhora (verde) e o que custa (amarelo), so com simbolo e palavra.
+function gains(c) {
+  const one = (k, dir) => el('span', { className: dir, title: `${t(dir)}: ${GAINS[k][S.lang]}` }, icon(GAINS[k][2]), GAINS[k][S.lang]);
+  return el('span', { className: 'gains' }, (c.up ?? []).map((k) => one(k, 'up')), (c.down ?? []).map((k) => one(k, 'down')));
 }
 function tweakRow(id) {
   const c = data.tweaks[id], s = stateOf(id), want = S.wanted.has(id), on = isOn(s);
@@ -213,16 +252,21 @@ function tweakRow(id) {
   const [text, cls] = s === 'na' ? [t('stNa'), ''] : s === 'blocked' ? [t('stBlocked'), '']
     : s === 'offwait' ? [t('stWait'), 'warn'] : on && !want ? [t('stUndo'), 'will'] : s === 'wait' ? [t('stWait'), 'warn'] : on ? [t('stOn'), 'on']
       : want ? [t('stApply'), 'will'] : s === 'drift' ? [t('stDrift'), 'warn'] : s === 'once' ? [t('stOnce'), ''] : [t('stOff'), ''];
+  // nas perguntas o texto fala do servico, nao do ajuste
+  const word = c.use && !locked ? (on ? (want ? 'useOff' : 'useBack') : want ? 'useWill' : s === 'off' ? 'useOn' : '') : '';
   const box = el('input', { type: 'checkbox', className: 'cb', id: `t_${id}`, checked: usable(s) && want, disabled: locked, onchange: () => { setWanted(id, box.checked); render(); } });
   const open = S.open.has(id);
+  // pergunta: "nao uso" liga o ajuste
+  const answer = c.use && el('div', { className: 'seg', role: 'group', ariaLabel: l(c.use) }, [[false, 'yes'], [true, 'no']].map(([v, k]) => btn(t(k), () => { setWanted(id, v); render(); }, '', { id: `t_${id}_${k}`, ariaPressed: String(v === want), disabled: locked })));
   return el('div', { className: usable(s) ? 'row' : 'row off' },
-    box,
-    el('label', { htmlFor: box.id }, el('b', { textContent: l(c.title) }), p(l(c.desc))),
-    el('span', { className: `state ${cls}`, textContent: text }),
+    answer || box,
+    el(answer ? 'div' : 'label', answer ? { className: 'text' } : { htmlFor: box.id }, el('b', { textContent: l(c.use ?? c.title) }), gains(c)),
+    el('span', { className: `state ${word === 'useOff' ? '' : cls}`, textContent: word ? t(word) : text }),
     el('button', { type: 'button', className: 'exp', id: `x_${id}`, ariaExpanded: String(open), ariaLabel: t('more', l(c.title)), onclick: () => { S.open[open ? 'delete' : 'add'](id); render(); } }, icon('<path d="m6 9 6 6 6-6"/>')),
-    open ? el('div', { className: 'detail' },
+    open ? el('div', { className: 'detail' }, p(l(c.desc)),
       s === 'blocked' ? p(l(NEEDS[id].why)) : s === 'na' ? p(t('naWhy')) : null,
       p(`${t(`risk${c.risk}`)}. ${l(c.why)}`, `r${c.risk}`),
+      c.src ? btn(t('source'), () => guard(invoke('open_source', { id })), 'link', { id: `s_${id}` }) : null,
       c.reboot ? p(`${t('reboot')}.`) : null,
       othersOf(id).length ? p(`${t('ofOther', othersOf(id).map((x) => l(x.name)).join(', '))}.`) : null,
       on ? p(t(undoTime(id) ? 'canUndo' : canOff(id) ? 'canReset' : 'before')) : null) : null);
@@ -235,25 +279,25 @@ pages.apps = () => [
   tabs('appTab', [['install', t('tabInstall')], ['remove', t('tabRemove')]]),
   S.appTab === 'install' ? installList() : removeList(),
 ];
-function pickRow(set, id, name, desc, state, disabled) {
+function pickRow(set, id, name, desc, state, disabled, pic) {
   const box = el('input', { type: 'checkbox', className: 'cb', id: `a_${id}`, checked: set.has(id), disabled, onchange: () => { set[box.checked ? 'add' : 'delete'](id); render(); } });
-  return el('div', { className: 'row' }, box, el('label', { htmlFor: box.id }, el('b', { textContent: name }), desc ? p(desc) : null), state ?? null);
+  return el('div', { className: pic ? 'row app' : 'row' }, box, pic ?? null, el('label', { htmlFor: box.id }, el('b', { textContent: name }), desc ? p(desc) : null), state ?? null);
 }
 function installList() {
   if (!S.installed) return p(t('reading'), 'empty');
-  return Object.entries(APP_CATS).map(([cat, name]) => el('section', {}, el('h2', { textContent: l(name) }), el('div', { className: 'list two' }, data.apps.filter((a) => a.cat === cat).map((a) => {
+  return [gameKit(), ...Object.entries(APP_CATS).filter(([cat]) => cat !== 'libs').map(([cat, name]) => el('section', {}, el('h2', { textContent: l(name) }), el('div', { className: 'list two' }, data.apps.filter((a) => a.cat === cat).map((a) => {
     const st = S.installed[a.id];
     if (a.url && st !== 'yes') return el('div', { className: 'row plain' }, el('div', { className: 'text' }, el('b', { textContent: a.name }), p(l(a.desc)), btn(t('page'), () => guard(invoke('open_page', { id: a.id })), 'link')));
     const state = st === 'yes' ? el('span', { className: 'state on', textContent: t('installed') }) : st === 'part' ? el('span', { className: 'state warn', textContent: t('part') }) : null;
     return pickRow(S.install, a.id, a.name, l(a.desc), state, st === 'yes');
-  }))));
+  }))))];
 }
-function removeList() {
+function factoryList() {
   if (!S.removable) return p(t('reading'), 'empty');
   if (S.removable === 'error') return failed(() => load.removable(true));
   const here = data.remove.filter((r) => S.removable.includes(r.id));
   if (S.removable.includes('OneDrive')) here.push({ id: 'OneDrive', grp: 'ms', name: EXTRA_NAMES.OneDrive });
-  if (!here.length) return p(t('removeNone'), 'empty');
+  if (!here.length) return null;
   const rec = here.filter((r) => r.rec);
   return [
     rec.length ? el('div', { className: 'actions' }, btn(t('pickRec', rec.length), () => { rec.forEach((r) => S.remove.add(r.id)); render(); })) : null,
@@ -269,11 +313,9 @@ const bytes = (n) => {
 };
 pages.clean = () => [
   el('div', { className: 'head' }, el('div', {}, title(l(PAGES.clean), t('cleanHint'))), S.sizes ? btn(t('again'), () => load.sizes(true)) : null),
-  ...Object.entries(CLEAN_GROUPS).map(([g, name]) => el('section', {}, el('h2', { textContent: l(name) }), el('div', { className: 'list' }, data.clean.filter((c) => c.grp === g).map((c) => {
-    const n = S.sizes?.[c.id];
-    const text = !S.sizes ? t('reading') : n === null ? t('sizeLater') : n === 0 ? t('sizeZero') : bytes(n);
-    return pickRow(S.clean, c.id, l(c.title), l(c.desc), el('span', { className: 'state', textContent: text }), n === 0);
-  })))),
+  // dos programas, so aparece o que existe neste PC
+  ...Object.entries(CLEAN_GROUPS).map(([g, name]) => [name, data.clean.filter((c) => c.grp === g && (g !== 'app' || S.sizes?.[c.id]))]).filter((x) => x[1].length)
+    .map(([name, list]) => el('section', {}, el('h2', { textContent: l(name) }), el('div', { className: 'list' }, list.map(cleanRow)))),
 ];
 
 const SEV = {
@@ -384,8 +426,9 @@ function dnsRows() {
     el('div', { className: 'text' }, el('b', { textContent: r.id === 'DnsNow' ? t('dnsMine', r.name) : r.name })),
     el('span', { className: 'state', textContent: r.ms === null ? t('dnsNone') : `${r.ms.toLocaleString(S.lang ? 'en' : 'pt-BR')} ms` }),
     r.current ? el('span', { className: 'state on', textContent: t('dnsNow') }) : btn(t('dnsUse'), () => useDns(r.id), 'btn', { disabled: r.ms === null, ariaLabel: `${t('dnsUse')} ${r.name}` }));
+  const best = S.dns[0];
   return el('div', { className: 'opt' }, el('div', {},
-    S.dns[0]?.current ? p(t('dnsKeep')) : null, ...S.dns.map(row),
+    best?.current ? p(t('dnsKeep')) : best?.ms ? el('div', { className: 'actions' }, btn(t('dnsBest', best.name), () => useDns(best.id), 'btn main', { id: 'dns_best' })) : null, ...S.dns.map(row),
     S.dns.some((r) => r.current && r.id !== 'DnsNow') ? btn(t('dnsAuto'), () => useDns('DnsAuto'), 'link') : null));
 }
 async function useDns(id) { await runOp('tool', [id], 'runTool'); testDns(); }
@@ -409,11 +452,13 @@ pages.settings = () => [
     opt(t('sTheme'), '', seg('theme', prefs.theme, [['dark', t('dark')], ['light', t('light')], ['system', t('sSystem')]], (v) => setPref('theme', v))),
     opt(t('sColor'), S.colorFixed ? t('sColorFixed') : '', colors('app', prefs.winColor ? '' : prefs.accent, (v) => { prefs.winColor = false; setPref('accent', v); },
       S.winAccent ? btn(t('sWinColor'), () => setPref('winColor', !prefs.winColor), 'chip', { id: 'app_win', ariaPressed: String(prefs.winColor) }) : null)),
+    opt(t('sGlass'), t('sGlassHint'), toggle('s_glass', prefs.glass, (v) => setPref('glass', v))),
     opt(t('sScale'), '', seg('scale', prefs.scale, [100, 115, 130, 150].map((v) => [v, `${v}%`]), (v) => setPref('scale', v))),
     opt(t('sDensity'), '', seg('density', prefs.density, [['cozy', t('sCozy')], ['compact', t('sCompact')]], (v) => setPref('density', v))),
     opt(t('sMotion'), '', seg('motion', prefs.motion, [['system', t('sSystem')], ['reduced', t('sReduced')]], (v) => setPref('motion', v))),
     opt(t('sStart'), '', seg('start', prefs.start, [['home', l(PAGES.home)], ['last', t('sLast')]], (v) => setPref('start', v))),
     opt(t('point'), t('pointHint'), toggle('s_point', prefs.point, (v) => setPref('point', v)))),
+  choicesCard(),
   el('div', { className: 'actions' }, btn(t('sReset'), () => { Object.assign(prefs, DEFAULTS, { last: 'settings' }); savePrefs(); applyPrefs(); render(); }))),
 ];
 
@@ -480,7 +525,7 @@ function drawBar() {
     if (n) {
       left = [el('b', { textContent: n }), ` ${t(n === 1 ? 'picked1' : 'pickedN')}`];
       action = S.appTab === 'install' ? btn(many(n, 'bInstall1', 'bInstallN'), async () => { await runOp('install', [...S.install], 'runInstall'); }, 'btn main', { id: 'go' })
-        : btn(many(n, 'bRemove1', 'bRemoveN'), () => ask(t('removeAsk'), t('removeHint'), [...S.remove], many(n, 'bRemove1', 'bRemoveN'), () => runOp('remove', [...S.remove], 'runRemove')), 'btn main', { id: 'go' });
+        : btn(many(n, 'bRemove1', 'bRemoveN'), askRemove, 'btn main', { id: 'go' });
     }
   } else if (S.page === 'clean' && S.sizes) {
     const ids = [...S.clean].filter((id) => S.sizes[id] !== 0), sum = ids.reduce((a, id) => a + (S.sizes[id] ?? 0), 0);
@@ -573,20 +618,24 @@ async function afterRun(op, results) {
     else if (r.st === 'ok') S.turnedOff.delete(r.id);
   }
   if (op === 'install') { ok.forEach((id) => S.install.delete(id)); await load.installed(true); }
+  if (op === 'startup') await load.startup(true);
   if (op === 'remove') { // o que nao esta mais no PC sai da selecao, mesmo que o Windows tenha reclamado
-    await load.removable(true);
-    S.remove = new Set([...S.remove].filter((id) => !ok.includes(id) && S.removable.includes(id)));
+    const [left] = await Promise.all([invoke('leftovers').catch(() => []), load.removable(true), load.programs(true), S.installed && load.installed(true)]);
+    const here = [...(Array.isArray(S.removable) ? S.removable : []), ...programList().map((x) => x.id)];
+    S.left = left;
+    left.forEach((x) => S.names.set(x.id, x.path));
+    S.remove = new Set([...S.remove].filter((id) => !ok.includes(id) && here.includes(id)));
   }
   if (op === 'clean') await load.sizes(true);
   if (op === 'fix') await load.health(true);
-  if (op !== 'clean' && op !== 'install') { await load.status(true); resetWanted(); }
+  if (!['clean', 'install', 'startup', 'sweep'].includes(op)) { await load.status(true); resetWanted(); }
 }
 function showResult(end, list) {
   const rank = { error: 0, partial: 1 };
   list.sort((a, b) => (rank[a.st] ?? 2) - (rank[b.st] ?? 2));
   const freed = list.reduce((a, r) => a + (r.freed ?? 0), 0);
   const bad = list.some((r) => r.st in rank);
-  const text = { ok: 'rOk', already: 'rAlready', na: 'rNa', partial: 'rPartial', undone: 'rUndone', off: 'rOff', error: 'rError' };
+  const text = { ok: 'rOk', already: 'rAlready', na: 'rNa', partial: 'rPartial', undone: 'rUndone', off: 'rOff', error: 'rError', opened: 'rOpened' };
   const why = (r) => (r.open?.length ? t('openBrowser', r.open.join(', ')) : r.st === 'error' ? r.msg : r.st === 'partial' ? t('partialWhy') : '');
   show(el('h2', { textContent: t(end.cancelled ? 'cancelled' : end.error ? 'failed' : bad ? 'endedBad' : 'ended') }),
     end.cancelled ? p(t('cancelledHint')) : end.error ? p(end.error, 'bad') : null,
@@ -595,7 +644,7 @@ function showResult(end, list) {
       el('div', { className: 'text' }, el('b', { textContent: nameOf(r.id) }), why(r) ? p(why(r)) : null),
       el('span', { className: `state ${r.st === 'error' ? 'bad' : r.st === 'partial' ? 'warn' : ['ok', 'undone', 'off'].includes(r.st) ? 'on' : ''}`, textContent: r.freed ? bytes(r.freed) : t(text[r.st] ?? 'rOk') })))) : null,
     end.reboot ? p(t('rebootAsk'), 'warn') : null,
-    el('div', { className: 'foot' }, end.reboot ? [btn(t('later'), closeDialog), btn(t('rebootNow'), () => guard(invoke('reboot')), 'btn main')] : btn(t('done'), closeDialog, 'btn main', { id: 'yes' })));
+    S.left.length ? leftBox() : el('div', { className: 'foot' }, end.reboot ? [btn(t('later'), closeDialog), btn(t('rebootNow'), () => guard(invoke('reboot')), 'btn main')] : btn(t('done'), closeDialog, 'btn main', { id: 'yes' })));
 }
 
 let toastTimer;
@@ -628,9 +677,11 @@ const load = {
   removable: loader('removable', 'removable'),
   sizes: loader('sizes', 'clean_sizes'),
   health: loader('health', 'health_scan'),
+  programs: loader('programs', 'program_list', () => S.programs.forEach((x) => S.names.set(x.id, x.name))),
+  startup: loader('startup', 'startup_list', () => S.startup.forEach((x) => S.names.set(x.id, x.name))),
   look: loader('look', 'look', () => { S.winAccent = S.look.accent; S.colorBar = S.look.bar; S.colorTitle = S.look.title; }),
 };
-const needs = { apps: () => { load.installed(); if (S.appTab === 'remove') load.removable(); }, clean: () => load.sizes(), health: () => load.health(), look: () => load.look() };
+const needs = { home: () => load.startup(), startup: () => load.startup(), apps: () => { load.installed(); if (S.appTab === 'remove') { load.removable(); load.programs(); } }, clean: () => load.sizes(), health: () => load.health(), look: () => load.look() };
 
 // ---------------------------------------------------------------- desenho geral
 function render() {
@@ -640,7 +691,8 @@ function render() {
   document.querySelectorAll('[data-label]').forEach((n) => { n.ariaLabel = n.title = t(n.dataset.label); });
   document.querySelectorAll('[data-lang]').forEach((n) => { n.ariaPressed = String((n.dataset.lang === 'en') === Boolean(S.lang)); });
   $('nav').replaceChildren(...Object.entries(PAGES).map(([id, name]) => {
-    const b = el('button', { type: 'button', id: `n_${id}`, title: document.body.classList.contains('narrow') ? l(name) : '', className: id === 'settings' ? 'last' : '', onclick: () => go(id) }, icon(ICONS[id]), el('span', { textContent: l(name) }), id === 'about' && S.up.release ? el('i', { className: 'dot-new', title: t('upNew', S.up.release.version) }) : null);
+    const b = el('button', { type: 'button', id: `n_${id}`, title: document.body.classList.contains('narrow') ? l(name) : '', className: id === 'settings' ? 'last' : '', onclick: () => go(id) }, icon(ICONS[id]), el('span', { textContent: l(name) }), id === 'about' && S.up.release ? el('i', { className: 'dot-new', title: t('upNew', S.up.release.version) }) : null,
+      id === 'home' && S.status && driftIds().length ? el('i', { className: 'count', textContent: driftIds().length, title: many(driftIds().length, 'driftTitle1', 'driftTitle') }) : null);
     if (id === S.page) b.setAttribute('aria-current', 'page');
     return b;
   }));
@@ -655,14 +707,30 @@ function go(page) {
   S.page = page;
   prefs.last = page;
   savePrefs();
+  const main = $('main');
+  main.classList.remove('enter');
   render();
-  $('main').scrollTop = 0;
+  main.scrollTop = 0;
+  void main.offsetWidth; // recomeca a entrada da tela
+  main.classList.add('enter');
+  clearTimeout(enterTimer);
+  enterTimer = setTimeout(() => main.classList.remove('enter'), 450);
   if (page === 'apps' && !busy) freshApps();
 }
+let enterTimer;
+/// A luz dos cartoes segue o mouse. So trabalha enquanto ele se mexe em cima de um.
+$('main').addEventListener('pointermove', (e) => {
+  const card = e.target.closest?.('.spot');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  card.style.setProperty('--my', `${e.clientY - r.top}px`);
+}, { passive: true });
 /// Le de novo o que ja estava na tela: algo pode ter sido instalado ou removido por fora.
 function freshApps() {
   if (S.installed) load.installed(true);
   if (S.removable) load.removable(true);
+  if (S.programs) load.programs(true);
 }
 addEventListener('focus', () => { if (S.page === 'apps' && !busy && !dialog.open) freshApps(); });
 

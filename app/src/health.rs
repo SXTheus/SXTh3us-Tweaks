@@ -117,15 +117,8 @@ fn windows(l: &mut List) {
     if days > 7 {
         l.add("info", "Uptime", vec![days.to_string()]);
     }
-    let run: usize = [
-        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-        r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
-        r"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run",
-    ]
-    .iter()
-    .map(|k| reg::value_names(k).iter().filter(|n| !n.is_empty()).count())
-    .sum();
-    if run > 8 {
+    let run = crate::startup::count_on();
+    if run > 5 {
         l.add("info", "Startup", vec![run.to_string()]);
     }
 }

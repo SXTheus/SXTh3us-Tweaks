@@ -16,8 +16,8 @@ const DIRECTORY: u32 = 0x10;
 
 pub const BROWSER_IDS: [&str; 4] = ["BrCache", "BrCookies", "BrHistory", "BrSession"];
 /// Partes que precisam de administrador.
-pub const ADMIN_IDS: [&str; 11] = [
-    "Temp", "WuCache", "DeliveryOpt", "Prefetch", "Shaders", "ErrorReports", "Dumps", "Logs", "Components", "OldDrivers", "WindowsOld",
+pub const ADMIN_IDS: [&str; 10] = [
+    "Temp", "WuCache", "DeliveryOpt", "Shaders", "ErrorReports", "Dumps", "Logs", "Components", "OldDrivers", "WindowsOld",
 ];
 
 fn env(n: &str) -> PathBuf {
@@ -101,7 +101,6 @@ fn admin_targets(id: &str) -> Vec<Target> {
         "Temp" => vec![Target { path: w.join("Temp"), old_only: true }],
         "WuCache" => all(vec![w.join(r"SoftwareDistribution\Download")]),
         "DeliveryOpt" => all(vec![w.join(r"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache")]),
-        "Prefetch" => all(vec![w.join("Prefetch")]),
         "Shaders" => all(vec![pd.join(r"NVIDIA Corporation\NV_Cache")]),
         "ErrorReports" => all(vec![wer.join("ReportArchive"), wer.join("ReportQueue"), wer.join("Temp")]),
         "Dumps" => all(vec![w.join("Minidump"), w.join("MEMORY.DMP"), w.join("LiveKernelReports")]),
@@ -190,7 +189,95 @@ fn browser_targets(b: &Browser, id: &str) -> Vec<Target> {
     all(out)
 }
 
+// ------------------------------------------------------------ cache por programa
+
+struct AppCache {
+    id: &'static str,
+    name: &'static str,
+    /// se algum destes estiver aberto, o cache fica
+    exes: &'static [&'static str],
+}
+
+const APP_CACHES: [AppCache; 7] = [
+    AppCache { id: "AppDiscord", name: "Discord", exes: &["Discord.exe"] },
+    AppCache { id: "AppSteam", name: "Steam", exes: &["steam.exe", "steamwebhelper.exe"] },
+    AppCache { id: "AppEpic", name: "Epic Games", exes: &["EpicGamesLauncher.exe", "EpicWebHelper.exe"] },
+    AppCache { id: "AppRoblox", name: "Roblox", exes: &["RobloxPlayerBeta.exe", "RobloxStudioBeta.exe"] },
+    AppCache { id: "AppSpotify", name: "Spotify", exes: &["Spotify.exe"] },
+    AppCache { id: "AppTeams", name: "Teams", exes: &["ms-teams.exe"] },
+    AppCache { id: "AppVsCode", name: "VS Code", exes: &["Code.exe"] },
+];
+
+/// So pastas de cache: login, mensagens, jogos e configuracoes ficam em outras pastas.
+fn app_targets(id: &str) -> Vec<Target> {
+    const WEB: [&str; 8] = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache", "ShaderCache"];
+    let (la, ra) = (env("LOCALAPPDATA"), env("APPDATA"));
+    let web = |base: PathBuf| WEB.iter().map(move |c| base.join(c)).collect::<Vec<_>>();
+    all(match id {
+        "AppDiscord" => ["discord", "discordptb", "discordcanary"].iter().flat_map(|d| web(ra.join(d))).collect(),
+        "AppSteam" => {
+            let html = la.join(r"Steam\htmlcache");
+            [web(html.clone()), web(html.join("Default"))].concat()
+        }
+        "AppEpic" => {
+            let saved = la.join(r"EpicGamesLauncher\Saved");
+            let caches = entries(&saved, false).into_iter().filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("webcache")));
+            caches.flat_map(web).chain([saved.join("Logs")]).collect()
+        }
+        "AppRoblox" => vec![la.join(r"Roblox\logs"), la.join(r"Temp\Roblox")],
+        // as musicas baixadas ficam em Storage, que nao entra aqui
+        "AppSpotify" => [web(la.join(r"Spotify\Browser")), vec![la.join(r"Spotify\Data")]].concat(),
+        "AppTeams" => web(la.join(r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\Default")),
+        "AppVsCode" => [web(ra.join("Code")), ["CachedData", "CachedExtensionVSIXs", "logs"].iter().map(|d| ra.join("Code").join(d)).collect()].concat(),
+        _ => vec![],
+    })
+}
+
 // ------------------------------------------------------------ medir e limpar
+
+#[derive(Serialize)]
+pub struct Entry {
+    path: String,
+    size: u64,
+}
+
+#[derive(Serialize, Default)]
+pub struct Preview {
+    /// os maiores primeiro
+    items: Vec<Entry>,
+    more: usize,
+    /// parte que so o administrador consegue ver
+    hidden: bool,
+}
+
+/// O que sairia de cada item, sem apagar nada.
+pub fn preview(id: &str) -> Preview {
+    const SHOW: usize = 60;
+    let mut out = Preview::default();
+    let mut targets = admin_targets(id);
+    out.hidden = ["Components", "OldDrivers", "WindowsOld"].contains(&id) || targets.iter().any(|t| fs::read_dir(&t.path).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied));
+    targets.extend(user_targets(id));
+    targets.extend(app_targets(id));
+    if BROWSER_IDS.contains(&id) {
+        targets.extend(browsers().iter().flat_map(|b| browser_targets(b, id)));
+    }
+    let home = env("USERPROFILE").to_string_lossy().into_owned();
+    let mut all: Vec<Entry> = targets
+        .iter()
+        .flat_map(Target::items)
+        .map(|p| {
+            let path = p.to_string_lossy().into_owned();
+            let short = path.strip_prefix(&home).filter(|_| !home.is_empty()).map(|r| format!("~{r}"));
+            Entry { size: size(&p), path: short.unwrap_or(path) }
+        })
+        .collect();
+    all.sort_by_key(|e| std::cmp::Reverse(e.size));
+    out.more = all.len().saturating_sub(SHOW);
+    all.truncate(SHOW);
+    out.items = all;
+    out
+}
+
 
 fn measure_targets(list: &[Target]) -> u64 {
     list.iter().flat_map(Target::items).map(|p| size(&p)).sum()
@@ -203,7 +290,7 @@ fn clean_targets(list: &[Target]) -> u64 {
 /// Tamanho de cada item. None = so da para saber como administrador ou depois de limpar.
 pub fn measure() -> HashMap<&'static str, Option<u64>> {
     let mut m: HashMap<&'static str, Option<u64>> = HashMap::new();
-    for id in ["Temp", "WuCache", "DeliveryOpt", "Prefetch", "Shaders", "Thumbs", "ErrorReports", "Dumps", "Logs"] {
+    for id in ["Temp", "WuCache", "DeliveryOpt", "Shaders", "Thumbs", "ErrorReports", "Dumps", "Logs"] {
         let admin = admin_targets(id);
         let user = user_targets(id);
         let hidden = user.is_empty() && admin.iter().any(|t| fs::read_dir(&t.path).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied));
@@ -213,6 +300,9 @@ pub fn measure() -> HashMap<&'static str, Option<u64>> {
     let all = browsers();
     for id in BROWSER_IDS {
         m.insert(id, Some(all.iter().map(|b| measure_targets(&browser_targets(b, id))).sum()));
+    }
+    for a in &APP_CACHES {
+        m.insert(a.id, Some(measure_targets(&app_targets(a.id))));
     }
     let drive = env("SystemDrive").join("\\");
     let old = ["Windows.old", "$WINDOWS.~BT", "$WINDOWS.~WS"].iter().any(|d| drive.join(d).exists());
@@ -225,7 +315,7 @@ pub fn measure() -> HashMap<&'static str, Option<u64>> {
 #[derive(Default, Serialize)]
 pub struct Cleaned {
     pub freed: u64,
-    /// navegadores que estavam abertos
+    /// navegadores e programas que estavam abertos
     pub open: Vec<&'static str>,
 }
 
@@ -256,6 +346,12 @@ pub fn clean_user(id: &str) -> Cleaned {
             }
             // cookies e historico sao arquivos soltos; cache sao pastas
             out.freed += clean_targets(&list);
+        }
+    } else if let Some(a) = APP_CACHES.iter().find(|a| a.id == id) {
+        if a.exes.iter().any(|e| sys::process_running(e)) {
+            out.open.push(a.name);
+        } else {
+            out.freed = clean_targets(&app_targets(id));
         }
     } else {
         out.freed = clean_targets(&user_targets(id));
@@ -357,7 +453,14 @@ mod tests {
         let list: Vec<serde_json::Value> = serde_json::from_str(include_str!("../ui/clean.json")).unwrap();
         for v in list {
             let id = v["id"].as_str().unwrap();
-            assert!(ADMIN_IDS.contains(&id) || BROWSER_IDS.contains(&id) || ["Recycle", "Thumbs"].contains(&id), "{id}");
+            assert!(ADMIN_IDS.contains(&id) || BROWSER_IDS.contains(&id) || ["Recycle", "Thumbs"].contains(&id) || APP_CACHES.iter().any(|a| a.id == id), "{id}");
+        }
+        // nenhum cache de programa pode apontar para a pasta inteira dele
+        for a in &APP_CACHES {
+            for t in app_targets(a.id) {
+                let last = t.path.file_name().unwrap().to_string_lossy().to_lowercase();
+                assert!(["cache", "data", "logs", "vsix", "roblox"].iter().any(|w| last.contains(w)) && t.path.components().count() > 5, "{:?}", t.path);
+            }
         }
     }
 }

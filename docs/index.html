@@ -134,8 +134,10 @@ footer nav a { padding: 8px 0; }
   <div>
     <h2 data-en="It also takes care of the rest">Também cuida do resto</h2>
     <dl>
-      <div><dt data-en="Apps">Aplicativos</dt><dd data-en="Installs several at once through winget and removes the preinstalled ones.">Instala vários de uma vez pelo winget e remove os de fábrica.</dd></div>
-      <div><dt data-en="Cleanup">Limpeza</dt><dd data-en="Shows how much space each item takes before deleting.">Mostra quanto cada item ocupa antes de apagar.</dd></div>
+      <div><dt data-en="Game parts">Peças para jogos</dt><dd data-en="Visual C++, .NET, older DirectX and DirectPlay with one button, straight from Microsoft.">Visual C++, .NET, DirectX antigo e DirectPlay num botão só, direto da Microsoft.</dd></div>
+      <div><dt data-en="Apps">Aplicativos</dt><dd data-en="Installs and uninstalls several at once, and shows the folders left behind.">Instala e desinstala vários de uma vez, e mostra as pastas que sobraram.</dd></div>
+      <div><dt data-en="Startup">Inicialização</dt><dd data-en="Turns what opens with Windows on and off.">Liga e desliga o que abre junto com o Windows.</dd></div>
+      <div><dt data-en="Cleanup">Limpeza</dt><dd data-en="Shows what will be deleted, and how much space it takes, before deleting.">Mostra o que sai, e quanto ocupa, antes de apagar.</dd></div>
       <div><dt data-en="PC health">Saúde do PC</dt><dd data-en="Looks for problems and only fixes them when you click.">Procura problemas e só corrige quando você clica.</dd></div>
       <div><dt data-en="Appearance">Aparência</dt><dd data-en="Theme, color and wallpapers drawn on the spot.">Tema, cor e papéis de parede desenhados na hora.</dd></div>
       <div><dt data-en="Tools">Ferramentas</dt><dd data-en="Faster DNS, Windows repair, restore point and account password.">DNS mais rápido, reparo do Windows, ponto de restauração e senha da conta.</dd></div>
@@ -147,9 +149,9 @@ footer nav a { padding: 8px 0; }
 <section class="band"><div class="in">
   <h2 data-en="You stay in control">Quem manda é você</h2>
   <div class="trust">
-    <div><h3 data-en="You can go back">Dá para voltar atrás</h3><p data-en="History undoes one tweak or all of them, back to the value each one had. Removed apps, installed programs and cleaned files don't come back that way.">O Histórico desfaz um ajuste ou todos, e cada um volta ao valor que tinha. Apps removidos, programas instalados e arquivos apagados na limpeza não voltam por ali.</p></div>
+    <div><h3 data-en="You can go back">Dá para voltar atrás</h3><p data-en="History undoes one tweak or all of them, back to the value each one had. Uninstalled programs, installed ones and cleaned files don't come back that way.">O Histórico desfaz um ajuste ou todos, e cada um volta ao valor que tinha. Programas desinstalados, instalados e arquivos apagados na limpeza não voltam por ali.</p></div>
     <div><h3 data-en="Protection stays on">A proteção continua ligada</h3><p data-en="It doesn't turn off Defender, Firewall, SmartScreen, UAC or Windows Update. Turning off core isolation (VBS) lowers protection, so it is in no level.">Não desliga o Defender, o Firewall, o SmartScreen, o UAC nem o Windows Update. Desligar o isolamento de núcleo (VBS) reduz a proteção, então não entra em nenhum nível.</p></div>
-    <div><h3 data-en="No data collection">Não coleta dados</h3><p data-en="No account. It only goes online to check for updates, install programs, repair Windows and test DNS.">Não tem conta. Só usa a internet para verificar atualizações, instalar programas, reparar o Windows e testar o DNS.</p></div>
+    <div><h3 data-en="No data collection">Não coleta dados</h3><p data-en="No account. It only goes online to check for updates, install programs and Microsoft parts, repair Windows and test DNS.">Não tem conta. Só usa a internet para verificar atualizações, instalar programas e peças da Microsoft, reparar o Windows e testar o DNS.</p></div>
     <div><h3 data-en="Open source">Código aberto</h3><p data-en='Written in Rust, under the MIT license. Anyone can <a href="https://github.com/SXTheus/SXTh3us-Tweaks">read the code</a>.'>Feito em Rust, com licença MIT. Qualquer pessoa pode <a href="https://github.com/SXTheus/SXTh3us-Tweaks">ler o código</a>.</p></div>
   </div>
 </div></section>
@@ -190,7 +192,6 @@ const LEVELS = [
   [
     ["Modo de Jogo ligado","Game Mode on"],
     ["Otimizações para jogos em janela","Optimizations for windowed games"],
-    ["Prioridade para o programa em uso","Priority for the program in use"],
     ["Sem anúncios no Iniciar, Explorador e tela de bloqueio","No ads in Start, Explorer and lock screen"],
     ["Não enviar atualizações para outros PCs","Do not send updates to other PCs"],
     ["Telemetria no mínimo","Minimum telemetry"],
@@ -212,7 +213,6 @@ const LEVELS = [
     ["Sem pré-carregamento de programas (SysMain)","No program preloading (SysMain)"],
     ["Sem compressão de memória","No memory compression"],
     ["Apps em segundo plano desligados","Background apps off"],
-    ["Relatório de Erros desligado","Error Reporting off"],
     ["Mouse, teclado e USB sem economia de energia","Mouse, keyboard and USB without power saving"],
     ["Placa de rede sem economia de energia","Network card without power saving"],
     ["Wi-Fi sem economia de energia","Wi-Fi without power saving"],
@@ -222,6 +222,10 @@ const LEVELS = [
     ["Menus sem atraso","No menu delay"],
     ["Finalizar tarefa na barra de tarefas","End task on the taskbar"],
     ["Copilot, Recall e IA desligados","Copilot, Recall and AI off"],
+    ["Apps do Windows sem IA que cria texto e imagem","Windows apps without AI that makes text and images"],
+    ["Word e Excel sem Copilot","Word and Excel without Copilot"],
+    ["Edge sem IA","Edge without AI"],
+    ["Chrome sem IA","Chrome without AI"],
     ["Widgets, notícias e clima desligados","Widgets, news and weather off"],
     ["Pesquisa só no PC, sem Bing","Local-only search, no Bing"],
     ["Edge leve","Lightweight Edge"],
@@ -248,7 +252,7 @@ let lang = 0;
 function board() {
   const level = +document.querySelector('#pick :checked').value;
   const on = all.filter((x) => x.level <= level).length;
-  $('count').textContent = lang ? `${on} of the app's 53 tweaks turned on` : `${on} dos 53 ajustes do programa ligados`;
+  $('count').textContent = lang ? `${on} of the app's 57 tweaks turned on` : `${on} dos 57 ajustes do programa ligados`;
   $('board').replaceChildren(...all.map((x) => {
     const li = document.createElement('li');
     li.textContent = x.name[lang];

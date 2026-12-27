@@ -37,25 +37,32 @@ Cada nível inclui tudo do anterior. Antes de aplicar, o app mostra a lista do q
 | Nível | Para quem | O que faz |
 |---|---|---|
 | **Seguro** | Quer mexer o mínimo | Tira telemetria e anúncios e dá prioridade ao jogo |
-| **Equilibrado** (recomendado) | Quer o máximo em jogos sem mexer na aparência | Energia no máximo, HAGS, memória virtual, apps em segundo plano, mouse sem aceleração, USB e rede sem economia de energia, sem Widgets e sem IA |
+| **Equilibrado** (recomendado) | Quer o máximo em jogos sem mexer na aparência | Energia no máximo, HAGS, memória virtual, apps em segundo plano, mouse sem aceleração, USB e rede sem economia de energia, sem Widgets e sem a IA do Windows, do Office e dos navegadores |
 | **Ultra** | Quer tirar tudo do PC | Desliga também animações, notificações e a indexação da pesquisa, bloqueia localização e dados pessoais para apps e enxuga o Iniciar e a barra de tarefas |
 
 O que não se aplica ao seu PC fica de fora, e o que seria ruim nele fica bloqueado. Desligar o isolamento de núcleo (VBS) reduz a proteção do Windows, então não entra em nenhum nível: só liga quem marcar.
 
 ## O que tem
 
-- **Ajustes:** 53, com busca, o risco de cada um e o que muda.
-- **Aplicativos:** instala vários de uma vez pelo winget (navegadores, Steam, Discord, OBS, 7-Zip, Visual C++ e outros) e remove os de fábrica.
-- **Limpeza:** mostra quanto cada item ocupa antes de apagar.
+- **Ajustes:** 57, com busca. Cada um mostra em símbolos o que melhora e o que custa, com o risco e, quando existe, a página oficial que explica.
+- **Peças para jogos:** Visual C++, .NET, DirectX antigo e DirectPlay num botão só, direto da Microsoft.
+- **Aplicativos:** instala vários de uma vez pelo winget (navegadores, Steam, Discord, OBS, 7-Zip e outros).
+- **Desinstalar:** tira vários programas de uma vez, os seus, os da Loja e os de fábrica, e mostra as pastas que sobraram. O que você marcar vai para a Lixeira.
+- **Inicialização:** liga e desliga o que abre junto com o Windows, sem apagar nada.
+- **O Windows desfez:** avisa quando uma atualização volta algum ajuste e religa com um clique.
+- **Limpeza:** mostra quanto cada item ocupa e quais arquivos saem, antes de apagar. Inclui o cache de programas como Discord e Steam.
 - **Saúde do PC:** procura problemas e só corrige quando você clica.
 - **Aparência:** tema, cor e papéis de parede desenhados na hora.
 - **Ferramentas:** DNS mais rápido, reparo do Windows, ponto de restauração, senha e nome da conta.
+- **Suas escolhas:** salve num arquivo antes de formatar e abra depois. O app mostra o que muda antes de aplicar.
 
-![Tela de ajustes](docs/ajustes.png)
+![Tela de ajustes, com o que cada um melhora e custa](docs/ajustes.png)
+
+![Tela Aplicativos, com as peças para jogos](docs/aplicativos.png)
 
 ## Como voltar atrás
 
-Em **Histórico** dá para desfazer um item ou tudo: cada ajuste volta ao valor que tinha antes. Não voltam por ali os apps removidos, os programas instalados e os arquivos apagados na limpeza.
+Em **Histórico** dá para desfazer um item ou tudo: cada ajuste volta ao valor que tinha antes. Não voltam por ali os programas desinstalados, os instalados e os arquivos apagados na limpeza.
 
 ## Atualizações
 
@@ -65,9 +72,10 @@ O app verifica ao abrir se há versão nova e avisa. Um clique baixa, confere a 
 
 ## Privacidade e limites
 
-- Não coleta dados e não tem conta. Só usa a internet para verificar atualizações, instalar programas, reparar o Windows e testar o DNS.
+- Não coleta dados e não tem conta. Só usa a internet para verificar atualizações, instalar programas e peças da Microsoft, reparar o Windows e testar o DNS.
+- O arquivo de escolhas guarda só o nível, os ajustes, os programas da lista e o visual do app. Nada do seu PC ou da sua conta.
 - Não desliga o Defender, o Firewall, o SmartScreen, o UAC nem o Windows Update.
-- Não ativa o Windows e não distribui programas de terceiros: o winget baixa cada um da fonte oficial.
+- Não ativa o Windows e não distribui programas de terceiros: cada um é baixado da fonte oficial.
 
 Para remover o app, desfaça o que quiser no Histórico e apague o `.exe`, a pasta `C:\Program Files\SXTh3us` e a pasta `%LOCALAPPDATA%\io.github.sxtheus.tweaks`.
 

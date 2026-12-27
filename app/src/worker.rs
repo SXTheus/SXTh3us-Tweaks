@@ -3,13 +3,13 @@
 
 use crate::journal::{Journal, Line};
 use crate::tweaks::{Engine, State};
-use crate::{apps, clean, dns, health, reg, system as sys};
+use crate::{apps, clean, dns, health, programs, reg, startup, system as sys};
 use serde_json::{json, Value};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-pub const OPS: [&str; 7] = ["apply", "undo", "clean", "install", "remove", "fix", "tool"];
+pub const OPS: [&str; 9] = ["apply", "undo", "clean", "install", "remove", "fix", "tool", "startup", "sweep"];
 
 fn undo_files() -> Vec<PathBuf> {
     let Ok(dir) = sys::data_dir() else { return vec![] };
@@ -88,6 +88,8 @@ fn start(args: &[String]) -> Result<(), String> {
         "clean" => clean_all(&mut log, &ids),
         "install" => install(&mut log, &ids, sid),
         "remove" => remove(&mut log, &journal, &ids, sid),
+        "startup" => switch_startup(&mut log, &ids),
+        "sweep" => sweep(&mut log, &ids),
         "fix" => fix(&mut log, &journal, &ids),
         _ => tools(&mut log, &journal, &ids),
     };
@@ -244,7 +246,7 @@ fn clean_all(log: &mut Log, ids: &[&str]) -> Result<End, String> {
 }
 
 fn install(log: &mut Log, ids: &[&str], sid: &str) -> Result<End, String> {
-    let winget = apps::winget()?;
+    let winget = if apps::needs_winget(ids) { apps::winget()? } else { String::new() };
     let lang = reg::read_text(&format!("HKU\\{sid}\\Control Panel\\International"), "LocaleName").unwrap_or_default();
     let mut end = End::default();
     for id in ids {
@@ -262,17 +264,61 @@ fn install(log: &mut Log, ids: &[&str], sid: &str) -> Result<End, String> {
 
 fn remove(log: &mut Log, file: &Path, ids: &[&str], sid: &str) -> Result<End, String> {
     let mut j = open_journal(file)?;
+    let (mut end, mut gone) = (End { reboot: false, explorer: ids.contains(&"OneDrive") }, vec![]);
     for id in ids {
         log.send(json!({ "now": id }));
         j.id = (*id).into();
+        if programs::is_program(id) {
+            let (line, reboot) = uninstall(id, true, &mut gone);
+            end.reboot |= reboot;
+            log.send(line);
+            continue;
+        }
         match apps::remove(id, sid, &mut j) {
             Ok(()) => log.send(json!({ "id": id, "st": "ok" })),
             Err(m) => log.send(failed(id, m)),
         }
     }
     close_journal(j, file);
-    Ok(End { reboot: false, explorer: ids.contains(&"OneDrive") })
+    programs::write_gone(&gone)?;
+    Ok(end)
 }
+
+/// Desinstala e devolve a linha do andamento e se precisa reiniciar. A janela usa a mesma funcao.
+pub fn uninstall(id: &str, admin: bool, gone: &mut Vec<programs::Gone>) -> (Value, bool) {
+    match programs::uninstall(id, admin, gone) {
+        Ok(o) => (json!({ "id": id, "st": if o == programs::Out::Opened { "opened" } else { "ok" } }), o == programs::Out::Reboot),
+        Err(m) => (failed(id, m), false),
+    }
+}
+
+/// Pastas que sobraram dos programas que este mesmo worker desinstalou, para a Lixeira.
+fn sweep(log: &mut Log, ids: &[&str]) -> Result<End, String> {
+    let list = programs::leftovers(&programs::read_gone());
+    for id in ids {
+        log.send(json!({ "now": id }));
+        log.send(match list.iter().find(|l| l.id == *id && l.admin).map(|l| programs::recycle(&l.path)) {
+            Some(Ok(())) => json!({ "id": id, "st": "ok" }),
+            Some(Err(m)) => failed(id, m),
+            None => failed(id, "esta pasta não está mais na lista".into()),
+        });
+    }
+    Ok(End::default())
+}
+
+/// "B..." liga; "-B..." desliga.
+fn switch_startup(log: &mut Log, ids: &[&str]) -> Result<End, String> {
+    for raw in ids {
+        let (id, on) = raw.strip_prefix('-').map_or((*raw, true), |i| (i, false));
+        log.send(json!({ "now": id }));
+        log.send(match startup::set(id, on, true) {
+            Ok(()) => json!({ "id": id, "st": "ok" }),
+            Err(m) => failed(id, m),
+        });
+    }
+    Ok(End::default())
+}
+
 
 fn fix(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
     let mut j = open_journal(file)?;

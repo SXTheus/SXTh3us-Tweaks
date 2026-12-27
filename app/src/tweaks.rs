@@ -45,6 +45,12 @@ pub enum State {
     Unknown,
 }
 
+/// Pagina oficial de um ajuste, tirada do catalogo.
+pub fn source(id: &str) -> Option<String> {
+    let list: Vec<serde_json::Value> = serde_json::from_str(include_str!("../ui/catalog.json")).ok()?;
+    list.iter().find(|c| c["id"] == id)?["src"].as_str().filter(|u| u.starts_with("https://")).map(String::from)
+}
+
 pub struct Engine {
     defs: HashMap<String, Def>,
     sid: String,
@@ -198,7 +204,8 @@ impl Engine {
     /// Ficam de fora os que dependem do aparelho (HAGS, USB, Wi-Fi) e os de limpeza e aparencia.
     pub fn can_reset(&self, id: &str) -> bool {
         match id {
-            "MouseAccel" | "NotificationsOff" | "SysMain" | "MemCompression" | "PowerThrottling" | "SearchIndexOff" | "ErrorReporting" | "BackgroundApps" | "VisualFx" | "Pagefile" => true,
+            "MouseAccel" | "NotificationsOff" | "SysMain" | "MemCompression" | "PowerThrottling" | "SearchIndexOff" | "BackgroundApps" | "VisualFx" | "Pagefile" => true,
+            "AppsAi" | "OfficeAi" | "EdgeAi" | "ChromeAi" | "UsePrinter" | "UseShare" => true,
             "NicPower" => nic_options().iter().any(|o| !o.default.is_empty() && o.default != "0"),
             // com outro plano ativo, foi a pessoa que mudou as opcoes dele: nao da para saber como eram
             "PowerPlan" => sys::active_scheme().is_ok_and(|g| g == sys::HIGH_PERFORMANCE),
@@ -234,6 +241,12 @@ impl Engine {
                 j.add(Undo::MemCompressionOff)?;
                 mem_compression(true)?;
             }
+            "UsePrinter" | "UseShare" => {
+                for s in &self.defs[id].svc {
+                    let auto = ["Spooler", "LanmanServer"].contains(&s.as_str());
+                    sys::enable_service(j, s, if auto { 2 } else { 3 }, false)?;
+                }
+            }
             "SearchIndexOff" => sys::enable_service(j, "WSearch", 2, true)?,
             "Pagefile" => {
                 let cur = reg::read_multi(MEMORY, "PagingFiles").unwrap_or_default();
@@ -262,9 +275,6 @@ impl Engine {
             _ => {
                 for (p, n, _) in &self.defs[id].reg {
                     reg::unset(j, &self.path(p), n)?;
-                }
-                if id == "ErrorReporting" {
-                    sys::enable_service(j, "WerSvc", 3, false)?;
                 }
             }
         }
