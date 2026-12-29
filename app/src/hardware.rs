@@ -109,7 +109,7 @@ fn gpu() -> (String, u32) {
     (name.trim().to_string(), vram)
 }
 
-fn disk() -> Disk {
+pub fn disk() -> Disk {
     let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
     let path = HSTRING::from(format!(r"\\.\{drive}"));
     unsafe {

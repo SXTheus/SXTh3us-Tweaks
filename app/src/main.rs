@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod apps;
+mod care;
 mod clean;
 mod dns;
 mod hardware;
@@ -181,6 +182,12 @@ fn update_install(app: AppHandle) -> Result<(), String> {
 #[tauri::command(async)]
 fn health_scan() -> Vec<health::Check> {
     health::scan()
+}
+
+/// Se vale a pena fazer a manutencao agora. So leitura.
+#[tauri::command(async)]
+fn care_check() -> Result<care::Care, String> {
+    care::check(now_ms())
 }
 
 #[tauri::command(async)]
@@ -401,7 +408,7 @@ fn main() {
     }
     update::cleanup();
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, clean_list, startup_list, startup_set, program_list, leftovers, icon, choices_save, choices_open, open_source, open_page, open_link, account, version, update_check, update_install, run, reboot])
+        .invoke_handler(tauri::generate_handler![hardware, status, health_scan, care_check, dns_test, open_settings, explorer, look, look_dark, look_transparency, look_accent, look_wallpaper, look_undo, installed, removable, clean_sizes, clean_list, startup_list, startup_set, program_list, leftovers, icon, choices_save, choices_open, open_source, open_page, open_link, account, version, update_check, update_install, run, reboot])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir a janela");
 }

@@ -111,6 +111,9 @@ nav button[aria-current] svg { color: var(--accent-text); }
 nav .last { margin-top: auto; }
 nav .count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 10px; font-size: .75rem; font-weight: 600; text-align: center; font-style: normal; color: var(--bg); background: var(--warn); }
 .narrow { grid-template-columns: 5rem 1fr; }
+.narrow .care { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 22px; }
+.narrow .care .actions { justify-content: center; }
+.narrow .care .why { text-align: left; }
 .narrow nav button { justify-content: center; padding-inline: 0; }
 .narrow nav button > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .narrow nav .count { position: absolute; top: 1px; right: 4px; font-size: .625rem; }
@@ -193,6 +196,33 @@ legend { padding: 0; margin-bottom: 10px; }
 .alert > svg { color: var(--warn); }
 .alert > div { flex: 1 1 14rem; }
 .alert p { color: var(--muted); font-size: .8125rem; }
+
+/* manutencao */
+.care { display: grid; grid-template-columns: auto 1fr; gap: 34px; align-items: center; margin-top: 18px; padding: 28px 32px; }
+.care .big { font-size: 1.625rem; line-height: 1.15; }
+.care .big:focus { outline: none; }
+.care .hint { margin-top: 6px; }
+.care .tiny { font-size: .8125rem; margin-top: 12px; }
+.care .why { margin: 10px 0 0; padding-left: 1.1rem; display: grid; gap: 3px; }
+.care .why li::marker { color: var(--warn); }
+.care-ring { width: 200px; height: 200px; }
+.care-ring strong { font-size: 3rem; font-variant-numeric: tabular-nums; }
+.care-ring span { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.care-ring div { justify-items: center; }
+.care-ring div svg { width: 4.25rem; height: 4.25rem; transform: none; filter: none; stroke-width: 1.8; color: var(--accent-text); }
+.care-ring .runner { stroke: color-mix(in srgb, var(--text) 80%, transparent); stroke-linecap: round; stroke-width: 4; opacity: 0; transform-origin: center; }
+.care-ring.live .runner { opacity: .85; animation: orbit 1.6s linear infinite; }
+.care-ring.fine .fill, .care-ring.fine div svg { stroke: var(--good); color: var(--good); }
+.care-ring.warn .fill, .care-ring.warn div svg { stroke: var(--warn); color: var(--warn); }
+.care-ring.fine > svg, .care-ring.warn > svg { filter: none; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+.row.plain.step { grid-template-columns: auto 1fr auto; transition: background-color .25s; }
+.step .glyph { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--pane-up); color: var(--accent-text); }
+.step .glyph.on { color: var(--good); }
+.step .glyph.warn { color: var(--warn); }
+.step .glyph.bad { color: var(--danger); }
+.step.doing { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+nav[inert] { opacity: .5; }
 
 /* filtros */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }

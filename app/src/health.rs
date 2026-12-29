@@ -49,6 +49,12 @@ fn disabled_services() -> Vec<(&'static str, u32)> {
     SERVICES.into_iter().filter(|s| sys::service_start(s.0) == Some(4)).collect()
 }
 
+/// Uma atualizacao ou instalacao espera o PC reiniciar.
+pub fn reboot_pending() -> bool {
+    reg::exists(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")
+        || reg::exists(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")
+}
+
 pub fn scan() -> Vec<Check> {
     let mut l = List::default();
     security(&mut l);
@@ -108,9 +114,7 @@ fn windows(l: &mut List) {
     if blocked > 0 {
         l.add("warn", "Hosts", vec![blocked.to_string()]);
     }
-    if reg::exists(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")
-        || reg::exists(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")
-    {
+    if reboot_pending() {
         l.add("info", "RebootPending", vec![]);
     }
     let days = sys::uptime_ms() / 86_400_000;

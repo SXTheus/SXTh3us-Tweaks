@@ -52,17 +52,20 @@ O que não se aplica ao seu PC fica de fora, e o que seria ruim nele fica bloque
 - **O Windows desfez:** avisa quando uma atualização volta algum ajuste e religa com um clique.
 - **Limpeza:** mostra quanto cada item ocupa e quais arquivos saem, antes de apagar. Inclui o cache de programas como Discord e Steam.
 - **Saúde do PC:** procura problemas e só corrige quando você clica.
+- **Manutenção:** vê nos avisos do próprio Windows se vale a pena e, com um botão, faz tudo em ordem: DISM, SFC, CHKDSK, TRIM no SSD e cache de DNS. Mostra o andamento e o que foi consertado.
 - **Aparência:** tema, cor e papéis de parede desenhados na hora.
-- **Ferramentas:** DNS mais rápido, reparo do Windows, ponto de restauração, senha e nome da conta.
+- **Ferramentas:** DNS mais rápido, ponto de restauração, senha e nome da conta.
 - **Suas escolhas:** salve num arquivo antes de formatar e abra depois. O app mostra o que muda antes de aplicar.
 
 ![Tela de ajustes, com o que cada um melhora e custa](docs/ajustes.png)
 
 ![Tela Aplicativos, com as peças para jogos](docs/aplicativos.png)
 
+![Tela Manutenção, com o andamento de cada etapa](docs/manutencao.png)
+
 ## Como voltar atrás
 
-Em **Histórico** dá para desfazer um item ou tudo: cada ajuste volta ao valor que tinha antes. Não voltam por ali os programas desinstalados, os instalados e os arquivos apagados na limpeza.
+Em **Histórico** dá para desfazer um item ou tudo: cada ajuste volta ao valor que tinha antes. Não voltam por ali os programas desinstalados, os instalados, os arquivos apagados na limpeza e o que a manutenção consertou.
 
 ## Atualizações
 

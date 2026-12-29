@@ -398,7 +398,6 @@ pages.tools = () => {
     el('section', {}, el('div', { className: 'list' },
       el('div', { className: 'opt' }, el('div', {}, el('b', { textContent: t('dns') }), p(t('dnsHint'))), btn(S.dns === 'busy' ? t('dnsTesting') : t('dnsTest'), testDns, 'btn', { disabled: S.dns === 'busy' })),
       Array.isArray(S.dns) ? dnsRows() : null,
-      card('repair', () => runOp('tool', TOOLS.repair.ids, 'runTool')),
       card('point', () => runOp('tool', TOOLS.point.ids, 'runTool')),
       card('explorer', () => guard(invoke('explorer'))),
       card('update', () => guard(invoke('open_settings', { id: 'update' }))),

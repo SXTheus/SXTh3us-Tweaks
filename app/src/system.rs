@@ -101,6 +101,18 @@ pub fn powershell(script: &str, arg: &str) -> Res<String> {
     if out.status.success() { Ok(text) } else { Err(text) }
 }
 
+/// Enquanto existir, o PC nao dorme sozinho. A tela pode apagar normalmente.
+pub struct Awake;
+pub fn keep_awake() -> Awake {
+    unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+    Awake
+}
+impl Drop for Awake {
+    fn drop(&mut self) {
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+    }
+}
+
 pub fn process_running(name: &str) -> bool {
     unsafe {
         let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };

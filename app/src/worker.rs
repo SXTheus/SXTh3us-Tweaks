@@ -3,13 +3,13 @@
 
 use crate::journal::{Journal, Line};
 use crate::tweaks::{Engine, State};
-use crate::{apps, clean, dns, health, programs, reg, startup, system as sys};
+use crate::{apps, care, clean, dns, health, programs, reg, startup, system as sys};
 use serde_json::{json, Value};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-pub const OPS: [&str; 9] = ["apply", "undo", "clean", "install", "remove", "fix", "tool", "startup", "sweep"];
+pub const OPS: [&str; 10] = ["apply", "undo", "clean", "install", "remove", "fix", "tool", "startup", "sweep", "care"];
 
 fn undo_files() -> Vec<PathBuf> {
     let Ok(dir) = sys::data_dir() else { return vec![] };
@@ -91,6 +91,7 @@ fn start(args: &[String]) -> Result<(), String> {
         "startup" => switch_startup(&mut log, &ids),
         "sweep" => sweep(&mut log, &ids),
         "fix" => fix(&mut log, &journal, &ids),
+        "care" => maintain(&mut log),
         _ => tools(&mut log, &journal, &ids),
     };
     match end {
@@ -338,16 +339,34 @@ fn fix(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
     Ok(end)
 }
 
+/// Manutencao completa, sempre com todas as etapas e na mesma ordem. Uma que falha nao impede as outras.
+fn maintain(log: &mut Log) -> Result<End, String> {
+    let _awake = sys::keep_awake();
+    let (mut end, mut core) = (End::default(), 0);
+    for id in care::STEPS {
+        log.send(json!({ "now": id }));
+        match care::run(id, &mut |pct| log.send(json!({ "pct": pct }))) {
+            Ok((found, reboot)) => {
+                end.reboot |= reboot;
+                core += i32::from(id == "CareImage" || id == "CareFiles");
+                log.send(json!({ "id": id, "st": "ok", "found": found }));
+            }
+            Err(m) => log.send(failed(id, m)),
+        }
+    }
+    // so conta como feita se os arquivos do Windows foram mesmo conferidos
+    if core == 2 {
+        care::remember(crate::now_ms())?;
+    }
+    Ok(end)
+}
+
 fn tools(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
     let mut j = open_journal(file)?;
-    let mut end = End::default();
     for id in ids {
         log.send(json!({ "now": id }));
         let r = match *id {
             "RestorePoint" => restore_point(),
-            // 3010 = consertou e precisa reiniciar
-            "RepairImage" => sys::run_any("dism.exe", &["/Online", "/Cleanup-Image", "/RestoreHealth"], &[0, 3010]).map(|c| end.reboot |= c == 3010),
-            "RepairFiles" => sys::run_any("sfc.exe", &["/scannow"], &[0]).map(drop),
             // fora do Historico de proposito: religar com uma senha ja criada daria erro a cada entrada
             "AutoLogonOff" => reg::set_plain(WINLOGON, "AutoAdminLogon", &reg::text("0")),
             _ => {
@@ -361,7 +380,7 @@ fn tools(log: &mut Log, file: &Path, ids: &[&str]) -> Result<End, String> {
         }
     }
     close_journal(j, file);
-    Ok(end)
+    Ok(End::default())
 }
 
 const WINLOGON: &str = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon";

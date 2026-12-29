@@ -8,6 +8,7 @@ const ICONS = {
   apps: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><path d="M16.750 13.500v6.500M13.500 16.750H20"/>',
   clean: '<path d="M5 7h14M10 4h4M7 7l1 12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-12M10.500 11v5M13.500 11v5"/>',
   health: '<path d="M3 12h4l2.500-6 4 12 2.500-6h5"/>',
+  care: '<path d="M20 12a8 8 0 1 1-2.500-5.800L20 8.500M20 4v4.500h-4.500"/><path d="m9 12.200 2.200 2.200 3.800-4"/>',
   look: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 2-1 1.600-2.100-.6-1.500.2-2.900 1.900-2.900H18a2 2 0 0 0 2-2c0-5-3.600-9-8-9z"/><path d="M8 11h.01M11 8h.01M15 9h.01"/>',
   tools: '<path d="M14.500 6.500a4 4 0 0 1 5-2l-2.500 2.500.5 2 2 .5L22 7a4 4 0 0 1-5.500 5L9 19.500A2.100 2.100 0 0 1 6 16.500L13.500 9a4 4 0 0 1 1-2.500z" transform="translate(-1.500)"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.700"/>',
@@ -22,6 +23,7 @@ const PAGES = {
   startup: ['Inicialização', 'Startup'],
   clean: ['Limpeza', 'Cleanup'],
   health: ['Saúde do PC', 'PC health'],
+  care: ['Manutenção', 'Maintenance'],
   look: ['Aparência', 'Appearance'],
   tools: ['Ferramentas', 'Tools'],
   history: ['Histórico', 'History'],
@@ -149,8 +151,25 @@ const HEALTH = {
   OldGpuDriver: { t: ['Driver de vídeo com mais de 6 meses', 'Graphics driver is over 6 months old'], d: ['{0}. Só vale atualizar se algo não estiver indo bem ou para um jogo novo.', '{0}. Update only if something is not working well or for a new game.'] },
 };
 
+// manutencao: as etapas, na ordem em que rodam (a mesma de care.rs)
+const CARE_STEPS = {
+  CareImage: { t: ['Imagem do Windows', 'Windows image'], d: ['Confere a cópia que o Windows usa para se consertar e baixa o que faltar.', 'Checks the copy Windows uses to repair itself and downloads what is missing.'], cmd: 'DISM', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16M4 12h16"/>' },
+  CareFiles: { t: ['Arquivos do sistema', 'System files'], d: ['Procura arquivos corrompidos do Windows e troca pelos originais.', 'Looks for corrupted Windows files and replaces them with the originals.'], cmd: 'SFC', icon: '<path d="M7 4h7l4 4v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M13.500 4v4.500H18"/>' },
+  CareDisk: { t: ['Erros no disco', 'Drive errors'], d: ['Verifica o disco do Windows. Se precisar, ele conserta o resto ao reiniciar.', 'Checks the Windows drive. If needed, it fixes the rest on restart.'], cmd: 'CHKDSK', icon: GAINS.disk[2] },
+  CareDrive: { t: ['Otimização do SSD', 'SSD optimization'], d: ['Faz o TRIM, que mantém o SSD rápido.', 'Runs TRIM, which keeps the SSD fast.'], cmd: 'TRIM', icon: GAINS.lat[2] },
+  CareDns: { t: ['Endereços de sites guardados', 'Saved website addresses'], d: ['Limpa os antigos. O Windows cria de novo quando você navega.', 'Clears old ones. Windows creates them again as you browse.'], cmd: 'DNS', icon: GAINS.net[2] },
+};
+// motivos para rodar: [um, varios]
+const CARE_SIGNS = {
+  Disk: [['Um disco está com problema de saúde. Copie seus arquivos importantes antes.', 'A drive has a health problem. Copy your important files first.'], ['{0} discos estão com problema de saúde. Copie seus arquivos importantes antes.', '{0} drives have health problems. Copy your important files first.']],
+  Volume: [['O Windows marcou o disco dele para verificação.', 'Windows marked its drive for checking.'], ['O Windows marcou o disco dele para verificação.', 'Windows marked its drive for checking.']],
+  Ntfs: [['O Windows achou 1 erro nos arquivos do disco.', 'Windows found 1 error in the files on the drive.'], ['O Windows achou {0} erros nos arquivos do disco.', 'Windows found {0} errors in the files on the drive.']],
+  Bsod: [['1 tela azul no último mês.', '1 blue screen in the last month.'], ['{0} telas azuis no último mês.', '{0} blue screens in the last month.']],
+  Power: [['O PC desligou de repente 1 vez no último mês.', 'The PC shut down suddenly once in the last month.'], ['O PC desligou de repente {0} vezes no último mês.', 'The PC shut down suddenly {0} times in the last month.']],
+  Update: [['1 atualização do Windows falhou no último mês.', '1 Windows update failed in the last month.'], ['{0} atualizações do Windows falharam no último mês.', '{0} Windows updates failed in the last month.']],
+};
+
 const TOOLS = {
-  repair: { ids: ['RepairImage', 'RepairFiles'], t: ['Reparar o Windows', 'Repair Windows'], d: ['Confere os arquivos do sistema e conserta os que estiverem com defeito. Precisa de internet e pode levar meia hora.', 'Checks system files and fixes damaged ones. Needs internet and may take half an hour.'], b: ['Reparar', 'Repair'] },
   point: { ids: ['RestorePoint'], t: ['Criar ponto de restauração', 'Create a restore point'], d: ['Guarda o estado do Windows para você voltar se algo der errado.', 'Saves the state of Windows so you can go back if something goes wrong.'], b: ['Criar', 'Create'] },
   explorer: { t: ['Reiniciar o Explorador', 'Restart Explorer'], d: ['Resolve barra de tarefas travada. A tela pisca e as pastas abertas fecham.', 'Fixes a stuck taskbar. The screen flickers and open folders close.'], b: ['Reiniciar', 'Restart'] },
   update: { t: ['Windows Update', 'Windows Update'], d: ['Abre a tela de atualizações do Windows.', 'Opens the Windows updates screen.'], b: ['Abrir', 'Open'] },
@@ -159,8 +178,6 @@ const EXTRA_NAMES = {
   AutoLogonOff: ['Pedir senha ao entrar', 'Ask for password at sign-in'],
   restore: ['Ponto de restauração', 'Restore point'],
   RestorePoint: ['Ponto de restauração', 'Restore point'],
-  RepairImage: ['Reparo da imagem do Windows', 'Windows image repair'],
-  RepairFiles: ['Reparo dos arquivos do sistema', 'System files repair'],
   Dns: ['DNS', 'DNS'],
   DnsAuto: ['DNS automático', 'Automatic DNS'],
   // sairam do app na 2.2: o nome fica para quem ainda tem no Historico
@@ -268,6 +285,26 @@ const TX = {
   healthOk: ['Nenhum problema encontrado', 'No problems found'], healthN: ['{0} para ver', '{0} to look at'],
   fix: ['Corrigir', 'Fix'], check: ['Verificar de novo', 'Check again'], fine: ['Em ordem', 'All good'], sevBad: ['Importante', 'Important'], sevWarn: ['Atenção', 'Warning'], sevInfo: ['Bom saber', 'Good to know'],
   seeTweak: ['Ver ajuste', 'See tweak'],
+
+  careHint: ['Confere e conserta o Windows com um botão, para não precisar formatar por causa de arquivo corrompido.', 'Checks and repairs Windows with one button, so a corrupted file does not mean reinstalling.'],
+  careLook: ['Vendo se precisa', 'Checking if it is needed'], careLookHint: ['O app olha os avisos que o próprio Windows guardou. Nada muda.', 'The app looks at the warnings Windows itself saved. Nothing changes.'],
+  careFine: ['Não precisa agora', 'Not needed right now'], careFineHint: ['O Windows não registrou nenhum sinal de problema.', 'Windows has not recorded any sign of trouble.'],
+  careNow: ['Vale a pena fazer agora', 'Worth doing now'], careNowHint: ['O Windows registrou sinais de problema:', 'Windows recorded signs of trouble:'],
+  careDue: ['Já faz mais de 3 meses', 'It has been over 3 months'], careDueHint: ['Nenhum sinal de problema, mas é uma boa hora para conferir.', 'No sign of trouble, but it is a good time to check.'],
+  careFirst: ['Boa hora para a primeira', 'Good time for the first one'], careFirstHint: ['Este Windows tem mais de 3 meses e ainda não passou por uma manutenção do app.', 'This Windows is over 3 months old and has not had maintenance from the app yet.'],
+  carePending: ['Reinicie antes', 'Restart first'], carePendingHint: ['O Windows está esperando reiniciar para terminar uma atualização. Depois disso, a manutenção roda melhor.', 'Windows is waiting for a restart to finish an update. After that, maintenance runs better.'],
+  careUnknown: ['Não deu para ver se precisa', 'Could not tell if it is needed'], careUnknownHint: ['Você pode fazer a manutenção mesmo assim.', 'You can still run maintenance.'],
+  careGo: ['Fazer manutenção', 'Run maintenance'], careAnyway: ['Fazer mesmo assim', 'Run it anyway'], careTime: ['Costuma levar de 5 a 30 minutos.', 'It usually takes 5 to 30 minutes.'], careLaptop: ['Deixe o notebook na tomada.', 'Keep the laptop plugged in.'],
+  careAsk: ['Esperando a sua permissão', 'Waiting for your permission'], careRunning: ['Fazendo a manutenção', 'Running maintenance'], careKeep: ['Pode usar o PC ou minimizar esta janela. Só não desligue.', 'You can use the PC or minimize this window. Just do not turn it off.'],
+  careWhat: ['O que a manutenção faz', 'What maintenance does'], careTook: ['em {0}', 'in {0}'],
+  careToday: ['última: hoje', 'last: today'], careDay: ['última: ontem', 'last: yesterday'], careDays: ['última há {0} dias', 'last: {0} days ago'],
+  careClean: ['Tudo em ordem', 'All good'], careCleanHint: ['Nenhum arquivo corrompido e nenhum erro no disco.', 'No corrupted files and no drive errors.'],
+  careFixed: ['Consertado', 'Repaired'], careFixedHint: ['Tinha algo fora do lugar no Windows e já foi acertado. Veja abaixo onde.', 'Something in Windows was out of place and is now fixed. See where below.'],
+  careOneDrive: ['Só faltava o instalador do OneDrive, e o Windows colocou de volta.', 'Only the OneDrive installer was missing, and Windows put it back.'],
+  careLeft: ['Sobrou defeito', 'Some damage remains'], careLeftHint: ['O Windows não conseguiu consertar tudo. Reinicie e faça de novo, com a internet ligada.', 'Windows could not repair everything. Restart and run it again, connected to the internet.'],
+  careRestart: ['Reinicie para terminar', 'Restart to finish'], careRestartHint: ['O Windows termina o conserto ao ligar. Pode demorar alguns minutos para entrar.', 'Windows finishes the repair at startup. It may take a few minutes to sign in.'],
+  careSomeHint: ['Uma parte não rodou. Veja abaixo qual foi.', 'One part did not run. See which one below.'],
+  cNow: ['Fazendo…', 'Working…'], cWait: ['Na fila', 'Queued'], cClean: ['Em ordem', 'All good'], cFixed: ['Consertado', 'Repaired'], cLeft: ['Sobrou defeito', 'Damage remains'], cRestart: ['Termina ao reiniciar', 'Finishes on restart'],
 
   lookTitle: ['Aparência do Windows', 'Windows appearance'],
   lookHint: ['Muda o Windows inteiro. Para mudar só este programa, vá em Configurações.', 'Changes all of Windows. To change only this program, go to Settings.'],
